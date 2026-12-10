@@ -25,7 +25,7 @@ object Jamendo {
 
     fun featured(limit: Int = 24): List<JamendoTrack> {
         return request(
-            "tracks/?limit=$limit&order=popularity_month_desc&include=licenses&audioformat=mp32",
+            "tracks/?featured=1&limit=$limit&order=popularity_month_desc&include=licenses&audioformat=mp32",
         )
     }
 
