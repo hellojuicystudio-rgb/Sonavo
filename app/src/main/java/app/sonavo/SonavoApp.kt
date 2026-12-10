@@ -630,6 +630,7 @@ private fun LiquidTransformPlayer(
         val navigationBarInset = with(LocalDensity.current) {
             WindowInsets.navigationBars.getBottom(this).toDp()
         }
+        val expandThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
         val playerHeight by animateDpAsState(
             targetValue = if (expanded) maxHeight else 68.dp,
             animationSpec = SonavoMotion.spatialSlow(),
@@ -681,15 +682,15 @@ private fun LiquidTransformPlayer(
                 .clip(shape)
                 .background(containerColor)
                 // Arrastar o mini-player para cima expande o player.
-                .pointerInput(expanded, maxHeight) {
+                .pointerInput(expanded, expandThresholdPx) {
                     if (!expanded) {
                         var upwardDrag = 0f
-                        val expandThreshold = with(density) { 56.dp.toPx() }
                         detectVerticalDragGestures(
-                            onVerticalDragEnd = {
-                                if (upwardDrag <= -expandThreshold) onExpand()
+                            onDragEnd = {
+                                if (upwardDrag <= -expandThresholdPx) onExpand()
+                                upwardDrag = 0f
                             },
-                            onVerticalDragCancel = { upwardDrag = 0f },
+                            onDragCancel = { upwardDrag = 0f },
                             onVerticalDrag = { change, dragAmount ->
                                 upwardDrag += dragAmount
                                 change.consume()
