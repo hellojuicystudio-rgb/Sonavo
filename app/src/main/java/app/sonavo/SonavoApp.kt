@@ -387,6 +387,11 @@ fun SonavoApp(
                                     },
                                     onRequestAudioPermission = onRequestAudioPermission,
                                     onRetryAudius = viewModel::refreshAudiusTrending,
+                                    onExploreArtist = { artistQuery ->
+                                        viewModel.updateSearchQuery(artistQuery)
+                                        viewModel.searchAudius(artistQuery)
+                                        navigateTopLevel(SearchRoute)
+                                    },
                                     onPlayTrack = viewModel::playTrack,
                                     onPlayAlbum = { album -> viewModel.playAlbum(album, false) },
                                     onToggleLike = viewModel::toggleLike,
