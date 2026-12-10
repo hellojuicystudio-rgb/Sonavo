@@ -602,6 +602,7 @@ fun SonavoApp(
 }
 
 @Composable
+// Anima geometria, forma e conteúdo do mesmo player entre os estados mini e expandido.
 private fun LiquidTransformPlayer(
     snapshot: PlaybackSnapshot,
     expanded: Boolean,
