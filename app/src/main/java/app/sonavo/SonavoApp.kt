@@ -715,6 +715,7 @@ private fun LiquidBottomDock(
 ) {
     val dockShape = RoundedCornerShape(30.dp)
     val haptics = LocalHapticFeedback.current
+    val hazeBackgroundColor = MaterialTheme.colorScheme.surface
 
     // Ordem importa: sombra (fora) -> recorte -> blur do fundo -> vidro tingido -> borda.
     // O recorte vem antes do hazeEffect, igual ao mini player, para o blur não vazar da forma.
@@ -727,7 +728,7 @@ private fun LiquidBottomDock(
             .then(
                 if (blurEnabled) {
                     Modifier.hazeEffect(state = hazeState) {
-                        backgroundColor = MaterialTheme.colorScheme.surface
+                        backgroundColor = hazeBackgroundColor
                         blurRadius = 24.dp
                         tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f)))
                         noiseFactor = 0f
@@ -860,6 +861,7 @@ private fun LiquidMiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val track = snapshot.currentTrack ?: return
+    val hazeBackgroundColor = MaterialTheme.colorScheme.surface
 
     LiquidGlassSurface(
         shape = RoundedCornerShape(24.dp),
@@ -869,7 +871,7 @@ private fun LiquidMiniPlayer(
             .height(68.dp)
             .clip(RoundedCornerShape(24.dp))
             .hazeEffect(state = hazeState) {
-                    backgroundColor = MaterialTheme.colorScheme.surface
+                    backgroundColor = hazeBackgroundColor
                     blurRadius = 14.dp
                     tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f)))
                     noiseFactor = 0f
