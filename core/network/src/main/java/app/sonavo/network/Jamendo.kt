@@ -25,7 +25,7 @@ object Jamendo {
 
     fun featured(limit: Int = 24): List<JamendoTrack> {
         return request(
-            "tracks/?featured=1&limit=$limit&order=popularity_month_desc&include=licenses&audioformat=mp32",
+            "tracks/?featured=1&limit=$limit&order=popularity_month_desc&include=licenses,musicinfo&type=single+albumtrack&audioformat=mp32",
         )
     }
 
@@ -33,7 +33,7 @@ object Jamendo {
         if (query.isBlank()) return emptyList()
         val encoded = URLEncoder.encode(query, "UTF-8")
         return request(
-            "tracks/?search=$encoded&limit=$limit&order=popularity_month_desc&include=licenses&audioformat=mp32",
+            "tracks/?search=$encoded&limit=$limit&order=popularity_month_desc&include=licenses,musicinfo&type=single+albumtrack&audioformat=mp32",
         )
     }
 
@@ -70,10 +70,14 @@ object Jamendo {
                     streamUrl = stream,
                     artworkUrl = item.optString("album_image").takeIf { it.startsWith("http") }
                         ?: item.optString("image").takeIf { it.startsWith("http") },
-                    genre = item.optString("musicinfo").let { raw ->
-                        runCatching { JSONObject(raw).optJSONArray("tags")?.optString(0).orEmpty() }
-                            .getOrDefault("")
-                    },
+                    genre = runCatching {
+                        val musicInfo = item.optJSONObject("musicinfo")
+                            ?: JSONObject(item.optString("musicinfo"))
+                        musicInfo.optJSONObject("tags")
+                            ?.optJSONArray("genres")
+                            ?.optString(0)
+                            .orEmpty()
+                    }.getOrDefault(""),
                     licenseUrl = license,
                     downloadAllowed = item.optBoolean("audiodownload_allowed", false),
                 )
