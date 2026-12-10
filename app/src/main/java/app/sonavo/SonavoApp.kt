@@ -177,7 +177,6 @@ fun SonavoApp(
 
     val navController = rememberNavController()
     val hazeState = rememberHazeState()
-    val hazeState = rememberHazeState()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
@@ -509,7 +508,6 @@ fun SonavoApp(
                     ) {
                         LiquidMiniPlayer(
                             snapshot = playbackSnapshot,
-                            hazeState = hazeState,
                             hazeState = hazeState,
                             onExpand = { showNowPlaying = true },
                             onTogglePlayPause = viewModel::togglePlayPause,
