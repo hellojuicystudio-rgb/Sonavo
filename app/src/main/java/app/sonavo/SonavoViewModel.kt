@@ -145,7 +145,7 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
                 .onSuccess { list ->
                     _remoteSearchResults.value = list
                     if (list.isEmpty()) {
-                        _searchError.value = "Nenhuma faixa encontrada no Audius para \"$query\"."
+                        _searchError.value = "Nenhuma faixa correspondente encontrada no Audius ou Jamendo para \"$query\". Os resultados são filtrados pelo título e pelo artista."
                     }
                 }
                 .onFailure { err ->
