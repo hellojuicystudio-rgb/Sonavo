@@ -93,6 +93,7 @@ import androidx.navigation.compose.rememberNavController
 import app.sonavo.designsystem.components.AnimatedEqualizerBars
 import app.sonavo.designsystem.components.CoverArtImage
 import app.sonavo.designsystem.components.LiquidGlassSurface
+import app.sonavo.designsystem.components.ambientTintFor
 import app.sonavo.designsystem.theme.SonavoTheme
 import app.sonavo.feature.downloads.DownloadsScreen
 import app.sonavo.feature.home.HomeScreen
@@ -634,8 +635,7 @@ private fun LiquidBottomDock(
                 .fillMaxSize()
                 .padding(6.dp),
         ) {
-            GlassArtworkBackdrop(
-                artworkUri = currentTrack?.artworkUri,
+            GlassTintBackdrop(
                 accentIndex = currentTrack?.accentIndex ?: 0,
                 modifier = Modifier.matchParentSize(),
             )
@@ -729,8 +729,7 @@ private fun LiquidMiniPlayer(
             .testTag("mini_player"),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            GlassArtworkBackdrop(
-                artworkUri = track.artworkUri,
+            GlassTintBackdrop(
                 accentIndex = track.accentIndex,
                 modifier = Modifier.matchParentSize(),
             )
@@ -794,40 +793,20 @@ private fun LiquidMiniPlayer(
 }
 
 @Composable
-private fun GlassArtworkBackdrop(
-    artworkUri: String?,
+private fun GlassTintBackdrop(
     accentIndex: Int,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
-        val blurLayer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Modifier
-                .fillMaxSize()
-                .blur(34.dp, BlurredEdgeTreatment.Unbounded)
-                .graphicsLayer { alpha = 0.62f }
-        } else {
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = 0.18f }
-        }
-        CoverArtImage(
-            artworkUri = artworkUri,
-            accentIndex = accentIndex,
-            contentDescription = null,
-            shape = RoundedCornerShape(24.dp),
-            modifier = blurLayer,
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.30f),
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.66f),
-                        ),
-                    ),
+    val tint = ambientTintFor(accentIndex)
+    Box(
+        modifier = modifier.background(
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                colors = listOf(
+                    tint.copy(alpha = 0.20f),
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.10f),
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.22f),
                 ),
-        )
-    }
+            ),
+        ),
+    )
 }
