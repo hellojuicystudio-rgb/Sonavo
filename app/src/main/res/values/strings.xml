@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sonavo</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_search">Buscar</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_playlists">Playlists</string>
+    <string name="action_settings">Configurações</string>
+    <string name="action_play">Tocar</string>
+    <string name="action_pause">Pausar</string>
+    <string name="action_next">Próxima</string>
+    <string name="action_previous">Anterior</string>
+    <string name="action_shuffle">Aleatório</string>
+    <string name="action_repeat">Repetir</string>
+    <string name="action_like">Curtir</string>
+    <string name="action_queue">Fila de reprodução</string>
+    <string name="action_add_playlist">Adicionar à playlist</string>
+    <string name="action_back">Voltar</string>
+    <string name="action_close">Fechar</string>
+    <string name="coverflow_title">Cover Flow</string>
+    <string name="coverflow_simple_mode">Modo simples</string>
+    <string name="coverflow_tracks_count">%d faixas</string>
+    <string name="library_tab_albums">Álbuns</string>
+    <string name="library_tab_artists">Artistas</string>
+    <string name="library_tab_songs">Músicas</string>
+    <string name="library_permission_title">Acesse sua coleção local</string>
+    <string name="library_permission_desc">Permita o acesso aos arquivos de áudio do aparelho para organizar álbuns, artistas e faixas no Cover Flow.</string>
+    <string name="library_permission_button">Permitir acesso</string>
+    <string name="search_placeholder">Músicas, artistas ou faixas no Audius</string>
+    <string name="source_local">Arquivo local</string>
+    <string name="source_audius">Audius</string>
+    <string name="source_jamendo">Jamendo · CC</string>
+    <string name="settings_title">Configurações</string>
+    <string name="settings_appearance">Aparência</string>
+    <string name="settings_theme_system">Automático (sistema)</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Escuro</string>
+    <string name="settings_dynamic_color">Cores dinâmicas (Material You)</string>
+    <string name="settings_coverflow_simple">Modo simples no Cover Flow</string>
+    <string name="settings_updates">Atualização no app</string>
+    <string name="settings_check_updates">Buscar atualização</string>
+    <string name="settings_credits">Créditos e licenças</string>
+</resources>
