@@ -26,6 +26,42 @@ data class MusicBrainzArtistInfo(
 
 object MusicBrainz {
     private const val BASE = "https://musicbrainz.org/ws/2/artist"
+    private const val RECORDING_BASE = "https://musicbrainz.org/ws/2/recording"
+
+    data class RecordingResult(
+        val id: String,
+        val title: String,
+        val artist: String,
+        val release: String,
+        val score: Int,
+    )
+
+    /** Busca metadados de gravações comerciais/independentes; não fornece áudio. */
+    fun searchRecordings(query: String, limit: Int = 20): List<RecordingResult> {
+        val clean = query.trim()
+        if (clean.isBlank()) return emptyList()
+        val encoded = URLEncoder.encode(clean, "UTF-8")
+        val json = fetchJson("$RECORDING_BASE/?query=$encoded&limit=$limit&fmt=json")
+            ?: return emptyList()
+        val recordings = json.optJSONArray("recordings") ?: return emptyList()
+        return (0 until recordings.length()).mapNotNull { index ->
+            val item = recordings.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val credits = item.optJSONArray("artist-credit")
+            val artist = buildString {
+                if (credits != null) for (i in 0 until credits.length()) {
+                    val credit = credits.optJSONObject(i) ?: continue
+                    append(credit.optJSONObject("artist")?.optString("name").orEmpty())
+                    append(credit.optString("joinphrase"))
+                }
+            }.trim()
+            val title = item.optString("title").trim()
+            if (title.isBlank() || artist.isBlank()) return@mapNotNull null
+            val releases = item.optJSONArray("releases")
+            val release = releases?.optJSONObject(0)?.optString("title").orEmpty()
+            RecordingResult(id, title, artist, release, item.optInt("score"))
+        }
+    }
 
     /** Consulta aberta ao MusicBrainz para obter links oficiais, redes sociais e fontes de shows. */
     fun lookupArtist(artistName: String): MusicBrainzArtistInfo? {
