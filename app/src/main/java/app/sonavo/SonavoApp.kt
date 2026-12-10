@@ -103,21 +103,13 @@ import app.sonavo.feature.playlists.PlaylistsScreen
 import app.sonavo.feature.search.SearchScreen
 import app.sonavo.feature.settings.SettingsScreen
 import app.sonavo.model.PlaybackSnapshot
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.HazePerformanceMode
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.HazePerformanceMode
-import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.serialization.Serializable
 
 @Serializable data object HomeRoute
@@ -723,14 +715,11 @@ private fun LiquidBottomDock(
         modifier = modifier
             .fillMaxWidth()
             .height(66.dp)
-            .hazeBlur(
-                input = HazeInput.Sources(hazeState),
-                style = HazeBlurStyle {
-                    blurRadius(12.dp)
-                    colorEffects(listOf(HazeColorEffect.tint(Color.White.copy(alpha = 0.10f))))
+            .hazeEffect(state = hazeState) {
+                    blurRadius = 12.dp
+                    tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f)))
+                    noiseFactor = 0f
                 },
-                performanceMode = HazePerformanceMode.Default,
-            ),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -828,14 +817,11 @@ private fun LiquidMiniPlayer(
             .fillMaxWidth()
             .height(68.dp)
             .clip(RoundedCornerShape(24.dp))
-            .hazeBlur(
-                input = HazeInput.Sources(hazeState),
-                style = HazeBlurStyle {
-                    blurRadius(14.dp)
-                    colorEffects(listOf(HazeColorEffect.tint(Color.White.copy(alpha = 0.10f))))
-                },
-                performanceMode = HazePerformanceMode.Default,
-            )
+            .hazeEffect(state = hazeState) {
+                    blurRadius = 14.dp
+                    tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f)))
+                    noiseFactor = 0f
+                }
             .clickable(onClick = onExpand)
             .testTag("mini_player"),
     ) {
