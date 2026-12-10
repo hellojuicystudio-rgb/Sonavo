@@ -6,6 +6,15 @@ plugins {
 }
 
 android {
+    signingConfigs {
+        create("sharedDebug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "sonavo-debug"
+            keyPassword = "android"
+        }
+    }
+
     namespace = "app.sonavo"
     compileSdk = 35
     defaultConfig {
@@ -14,6 +23,11 @@ android {
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = System.getenv("APP_VERSION") ?: "0.1.0"
+    }
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("sharedDebug")
+        }
     }
     buildFeatures {
         compose = true
