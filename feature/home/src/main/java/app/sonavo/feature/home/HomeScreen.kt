@@ -115,6 +115,7 @@ fun HomeScreen(
     onPickUserAvatar: () -> Unit,
     onRequestAudioPermission: () -> Unit,
     onRetryAudius: () -> Unit,
+    onExploreArtist: (String) -> Unit,
     onPlayTrack: (List<Track>, Int) -> Unit,
     onPlayAlbum: (Album) -> Unit,
     onToggleLike: (Track) -> Unit,
@@ -222,7 +223,7 @@ fun HomeScreen(
     )
     val orbShiftX by animateFloatAsState(
         targetValue = (activePageIndex - 1.5f) * 42f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 120f),
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = 58f),
         label = "orbShiftX",
     )
     val orbShiftY by animateFloatAsState(
@@ -256,7 +257,7 @@ fun HomeScreen(
                     if (activeSlide != null) {
                         Crossfade(
                             targetState = activeSlide.artworkUri ?: activeSlide.accentIndex.toString(),
-                            animationSpec = tween(650),
+                            animationSpec = tween(520),
                             label = "heroBlurCrossfade",
                         ) { _ ->
                             val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -671,6 +672,46 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Catálogo de artistas: a busca abre somente resultados encontrados no Audius.
+        item {
+            val featuredArtistQueries = listOf(
+                "Post Malone",
+                "The Weeknd",
+                "Anitta",
+                "Emicida",
+                "Djonga",
+                "BK",
+                "Ludmilla",
+                "Marília Mendonça",
+            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SectionLabel(
+                    text = "Explorar artistas · Audius",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(featuredArtistQueries) { _, artist ->
+                        OutlinedButton(
+                            onClick = { onExploreArtist(artist) },
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
+                            modifier = Modifier.height(44.dp),
+                        ) {
+                            Text(
+                                text = artist,
+                                maxLines = 1,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                 }
