@@ -67,8 +67,9 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
     val artists: StateFlow<List<Artist>> = combine(
         localTracks,
         audiusTrending,
-    ) { local, trending ->
-        val source = if (local.isNotEmpty()) local + trending else trending
+        jamendoTracks,
+    ) { local, trending, jamendo ->
+        val source = (if (local.isNotEmpty()) local else emptyList()) + trending + jamendo
         repository.buildArtists(source)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
