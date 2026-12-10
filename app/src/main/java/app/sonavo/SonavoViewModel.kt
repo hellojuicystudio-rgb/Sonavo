@@ -36,6 +36,7 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
 
     val localTracks: StateFlow<List<Track>> = repository.localTracks
     val audiusTrending: StateFlow<List<Track>> = repository.audiusTrending
+    val jamendoTracks: StateFlow<List<Track>> = repository.jamendoTracks
     val audiusLoading: StateFlow<Boolean> = repository.audiusLoading
     val audiusError: StateFlow<String?> = repository.audiusError
     val likedIds: StateFlow<Set<String>> = repository.likedIds
@@ -49,15 +50,17 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
     val libraryTracks: StateFlow<List<Track>> = combine(
         localTracks,
         audiusTrending,
-    ) { local, trending ->
-        if (local.isNotEmpty()) local else trending
+        jamendoTracks,
+    ) { local, trending, jamendo ->
+        if (local.isNotEmpty()) local + trending + jamendo else trending + jamendo
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val albums: StateFlow<List<Album>> = combine(
         localTracks,
         audiusTrending,
-    ) { local, trending ->
-        val source = if (local.isNotEmpty()) local + trending else trending
+        jamendoTracks,
+    ) { local, trending, jamendo ->
+        val source = (if (local.isNotEmpty()) local else emptyList()) + trending + jamendo
         repository.buildAlbums(source)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -96,6 +99,7 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         refreshAudiusTrending()
+        viewModelScope.launch { repository.refreshJamendoTracks() }
     }
 
     fun connectPlayer() {
@@ -114,7 +118,10 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun refreshAudiusTrending() {
-        viewModelScope.launch { repository.refreshAudiusTrending() }
+        viewModelScope.launch {
+            repository.refreshAudiusTrending()
+            repository.refreshJamendoTracks()
+        }
     }
 
     fun loadArtistDetails(artist: Artist) {
