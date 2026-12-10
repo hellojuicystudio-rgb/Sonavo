@@ -55,6 +55,7 @@ fun SettingsScreen(
     onCoverFlowSimpleModeChange: (Boolean) -> Unit,
     onWifiOnlyUpdatesChange: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
     onOpenDownloads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -257,7 +258,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Baixar apenas no Wi-Fi", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Confere SHA-256 antes de instalar via PackageInstaller",
+                                    "Consulta o GitHub e baixa o APK oficial pelo gerenciador do Android",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -279,7 +280,8 @@ fun SettingsScreen(
                         }
                         val statusText = when (updateStatus) {
                             UpdateCheckStatus.Idle -> null
-                            UpdateCheckStatus.Checking -> "Verificando versão..."
+                            UpdateCheckStatus.Checking -> "Verificando versão no GitHub..."
+                            is UpdateCheckStatus.Downloading -> "Download da versão ${updateStatus.versionName} iniciado. Acompanhe pela notificação do Android."
                             is UpdateCheckStatus.UpToDate -> "Você já está na versão mais recente (${updateStatus.currentVersion})."
                             is UpdateCheckStatus.Available -> "Nova versão ${updateStatus.versionName}: ${updateStatus.notes}"
                             is UpdateCheckStatus.Error -> updateStatus.message
@@ -290,6 +292,21 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                        if (updateStatus is UpdateCheckStatus.Available) {
+                            Text(
+                                text = "Tamanho: ${"%.1f".format(updateStatus.sizeBytes / 1_048_576f)} MB",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                onClick = onDownloadUpdate,
+                                modifier = Modifier.fillMaxWidth().testTag("settings_download_update"),
+                            ) {
+                                Icon(Icons.Rounded.DownloadForOffline, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Baixar APK")
+                            }
                         }
                     }
                 }

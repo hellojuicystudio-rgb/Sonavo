@@ -1,6 +1,9 @@
 package app.sonavo
 
 import android.app.Application
+import android.app.DownloadManager
+import android.net.Uri
+import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.sonavo.data.SonavoRepository
@@ -13,7 +16,8 @@ import app.sonavo.model.ThemePreference
 import app.sonavo.model.Track
 import app.sonavo.player.SonavoPlayerController
 import app.sonavo.updater.UpdateCheckStatus
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +25,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 class SonavoViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = SonavoRepository(application.applicationContext)
@@ -182,10 +189,101 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
     fun checkUpdates(currentVersion: String) {
         viewModelScope.launch {
             _updateStatus.value = UpdateCheckStatus.Checking
-            delay(650L)
-            _updateStatus.value = UpdateCheckStatus.UpToDate(currentVersion)
+            try {
+                val release = withContext(Dispatchers.IO) {
+                    val connection = URL(
+                        "https://api.github.com/repos/hellojuicystudio-rgb/Sonavo/releases/tags/latest",
+                    ).openConnection() as HttpURLConnection
+                    try {
+                        connection.connectTimeout = 15_000
+                        connection.readTimeout = 20_000
+                        connection.setRequestProperty("Accept", "application/vnd.github+json")
+                        connection.setRequestProperty("User-Agent", "Sonavo-Android")
+                        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                        val assets = json.optJSONArray("assets") ?: error("A versão não contém arquivos.")
+                        val apk = (0 until assets.length())
+                            .map { assets.getJSONObject(it) }
+                            .firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
+                            ?: error("O APK ainda não foi publicado nesta versão.")
+                        val version = json.optString("name")
+                            .removePrefix("Sonavo ")
+                            .substringBefore(" (")
+                            .ifBlank { json.optString("tag_name").removePrefix("v") }
+                        ReleaseInfo(
+                            versionName = version,
+                            notes = json.optString("body", "Atualização disponível."),
+                            sizeBytes = apk.optLong("size"),
+                            downloadUrl = apk.getString("browser_download_url"),
+                        )
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+                if (isRemoteVersionNewer(release.versionName, currentVersion)) {
+                    _updateStatus.value = UpdateCheckStatus.Available(
+                        versionName = release.versionName,
+                        notes = release.notes,
+                        sizeBytes = release.sizeBytes,
+                        downloadUrl = release.downloadUrl,
+                    )
+                } else {
+                    _updateStatus.value = UpdateCheckStatus.UpToDate(currentVersion)
+                }
+            } catch (error: Exception) {
+                _updateStatus.value = UpdateCheckStatus.Error(
+                    "Não foi possível consultar o GitHub: ${error.message ?: "verifique sua conexão"}.",
+                )
+            }
         }
     }
+
+    fun downloadUpdate() {
+        val update = _updateStatus.value as? UpdateCheckStatus.Available ?: return
+        viewModelScope.launch {
+            try {
+                val app = getApplication<Application>()
+                val downloadManager = app.getSystemService(DownloadManager::class.java)
+                val wifiOnly = repository.settings.value.wifiOnlyUpdates
+                val request = DownloadManager.Request(Uri.parse(update.downloadUrl))
+                    .setTitle("Sonavo ${update.versionName}")
+                    .setDescription("Baixando atualização oficial do GitHub")
+                    .setMimeType("application/vnd.android.package-archive")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setAllowedOverMetered(!wifiOnly)
+                    .setAllowedOverRoaming(!wifiOnly)
+                    .setDestinationInExternalFilesDir(
+                        app,
+                        Environment.DIRECTORY_DOWNLOADS,
+                        "Sonavo-${update.versionName}.apk",
+                    )
+                downloadManager.enqueue(request)
+                _updateStatus.value = UpdateCheckStatus.Downloading(update.versionName)
+            } catch (error: Exception) {
+                _updateStatus.value = UpdateCheckStatus.Error(
+                    "Não foi possível iniciar o download: ${error.message ?: "tente novamente"}.",
+                )
+            }
+        }
+    }
+
+    private fun isRemoteVersionNewer(remote: String, current: String): Boolean {
+        val remoteParts = Regex("\\d+").findAll(remote).mapNotNull { it.value.toLongOrNull() }.toList()
+        val currentParts = Regex("\\d+").findAll(current).mapNotNull { it.value.toLongOrNull() }.toList()
+        if (remoteParts.isEmpty()) return remote != current
+        for (index in 0 until maxOf(remoteParts.size, currentParts.size)) {
+            val remotePart = remoteParts.getOrElse(index) { 0L }
+            val currentPart = currentParts.getOrElse(index) { 0L }
+            if (remotePart != currentPart) return remotePart > currentPart
+        }
+        return false
+    }
+
+    private data class ReleaseInfo(
+        val versionName: String,
+        val notes: String,
+        val sizeBytes: Long,
+        val downloadUrl: String,
+    )
 
     override fun onCleared() {
         playerController.disconnect()

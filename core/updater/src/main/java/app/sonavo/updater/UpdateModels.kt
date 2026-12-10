@@ -8,6 +8,8 @@ sealed interface UpdateCheckStatus {
         val versionName: String,
         val notes: String,
         val sizeBytes: Long,
+        val downloadUrl: String,
     ) : UpdateCheckStatus
+    data class Downloading(val versionName: String) : UpdateCheckStatus
     data class Error(val message: String) : UpdateCheckStatus
 }
