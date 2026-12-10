@@ -67,8 +67,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -103,6 +101,13 @@ import app.sonavo.feature.playlists.PlaylistsScreen
 import app.sonavo.feature.search.SearchScreen
 import app.sonavo.feature.settings.SettingsScreen
 import app.sonavo.model.PlaybackSnapshot
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.HazePerformanceMode
+import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.serialization.Serializable
 
 @Serializable data object HomeRoute
@@ -163,6 +168,7 @@ fun SonavoApp(
     }
 
     val navController = rememberNavController()
+    val hazeState = rememberHazeState()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
@@ -309,7 +315,8 @@ fun SonavoApp(
                                 Modifier
                             },
                         )
-                        .windowInsetsPadding(WindowInsets.statusBars),
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .hazeSource(hazeState),
                 ) {
                     if (useRail && isTopLevelRoute) {
                         NavigationRail(
@@ -493,6 +500,7 @@ fun SonavoApp(
                     ) {
                         LiquidMiniPlayer(
                             snapshot = playbackSnapshot,
+                            hazeState = hazeState,
                             onExpand = { showNowPlaying = true },
                             onTogglePlayPause = viewModel::togglePlayPause,
                             modifier = Modifier.widthIn(max = 560.dp),
@@ -519,6 +527,7 @@ fun SonavoApp(
                             destinations = topDestinations,
                             selectedIndex = selectedTopIndex,
                             currentTrack = playbackSnapshot.currentTrack,
+                            hazeState = hazeState,
                             enabled = dockVisible,
                             onSelect = { dest -> navigateTopLevel(dest.route) },
                         )
@@ -619,6 +628,7 @@ private fun LiquidBottomDock(
     destinations: List<TopLevelDestination>,
     selectedIndex: Int,
     currentTrack: app.sonavo.model.Track?,
+    hazeState: dev.chrisbanes.haze.HazeState,
     enabled: Boolean,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
@@ -628,7 +638,15 @@ private fun LiquidBottomDock(
         elevation = 14.dp,
         modifier = modifier
             .fillMaxWidth()
-            .height(66.dp),
+            .height(66.dp)
+            .hazeBlur(
+                input = HazeInput.Sources(hazeState),
+                style = HazeBlurStyle {
+                    blurRadius(14.dp)
+                    colorEffects(listOf(HazeColorEffect.tint(Color.White.copy(alpha = 0.10f))))
+                },
+                performanceMode = HazePerformanceMode.Default,
+            ),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -712,6 +730,7 @@ private fun LiquidBottomDock(
 @Composable
 private fun LiquidMiniPlayer(
     snapshot: PlaybackSnapshot,
+    hazeState: dev.chrisbanes.haze.HazeState,
     onExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     modifier: Modifier = Modifier,
@@ -725,6 +744,14 @@ private fun LiquidMiniPlayer(
             .fillMaxWidth()
             .height(68.dp)
             .clip(RoundedCornerShape(24.dp))
+            .hazeBlur(
+                input = HazeInput.Sources(hazeState),
+                style = HazeBlurStyle {
+                    blurRadius(14.dp)
+                    colorEffects(listOf(HazeColorEffect.tint(Color.White.copy(alpha = 0.10f))))
+                },
+                performanceMode = HazePerformanceMode.Default,
+            )
             .clickable(onClick = onExpand)
             .testTag("mini_player"),
     ) {
