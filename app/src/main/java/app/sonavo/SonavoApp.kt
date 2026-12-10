@@ -161,6 +161,7 @@ fun SonavoApp(
     val hasAudioPermission by viewModel.hasAudioPermission.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val remoteSearchResults by viewModel.remoteSearchResults.collectAsStateWithLifecycle()
+    val catalogSearchResults by viewModel.catalogSearchResults.collectAsStateWithLifecycle()
     val isSearchingRemote by viewModel.isSearchingRemote.collectAsStateWithLifecycle()
     val searchError by viewModel.searchError.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
@@ -408,6 +409,7 @@ fun SonavoApp(
                                     query = searchQuery,
                                     localTracks = localTracks,
                                     remoteResults = remoteSearchResults,
+                                    catalogResults = catalogSearchResults,
                                     isSearchingRemote = isSearchingRemote,
                                     searchError = searchError,
                                     currentTrack = playbackSnapshot.currentTrack,
