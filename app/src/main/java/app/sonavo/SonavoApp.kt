@@ -85,6 +85,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -677,13 +679,32 @@ private fun LiquidTransformPlayer(
                 .offset(y = -bottomInset)
                 .shadow(safeElevation, shape, clip = false)
                 .clip(shape)
-                .background(containerColor),
+                .background(containerColor)
+                // Arrastar o mini-player para cima expande o player.
+                .pointerInput(expanded, maxHeight) {
+                    if (!expanded) {
+                        var upwardDrag = 0f
+                        val expandThreshold = with(density) { 56.dp.toPx() }
+                        detectVerticalDragGestures(
+                            onVerticalDragEnd = {
+                                if (upwardDrag <= -expandThreshold) onExpand()
+                            },
+                            onVerticalDragCancel = { upwardDrag = 0f },
+                            onVerticalDrag = { change, dragAmount ->
+                                upwardDrag += dragAmount
+                                change.consume()
+                            },
+                        )
+                    }
+                },
             contentAlignment = Alignment.BottomCenter,
         ) {
             AnimatedVisibility(
                 visible = !expanded,
-                enter = fadeIn(animationSpec = tween(180)),
-                exit = fadeOut(animationSpec = tween(120)),
+                enter = fadeIn(animationSpec = tween(180)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = tween(260)),
+                exit = fadeOut(animationSpec = tween(120)) +
+                    scaleOut(targetScale = 0.98f, animationSpec = tween(180)),
             ) {
                 LiquidMiniPlayer(
                     snapshot = snapshot,
@@ -696,8 +717,10 @@ private fun LiquidTransformPlayer(
 
             AnimatedVisibility(
                 visible = expanded,
-                enter = fadeIn(animationSpec = tween(240, delayMillis = 70)),
-                exit = fadeOut(animationSpec = tween(110)),
+                enter = fadeIn(animationSpec = tween(240, delayMillis = 50)) +
+                    scaleIn(initialScale = 0.985f, animationSpec = tween(320, delayMillis = 30)),
+                exit = fadeOut(animationSpec = tween(110)) +
+                    scaleOut(targetScale = 0.99f, animationSpec = tween(160)),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 expandedContent()
