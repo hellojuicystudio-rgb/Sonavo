@@ -3,14 +3,19 @@
 Legenda: `[x]` pronto · `[ ]` pendente. Atualizado em 10/12/2026.
 
 ## Situação atual
-Há documentação e estrutura de pastas. **Nenhuma funcionalidade do app foi implementada** (ainda não há código Kotlin).
+Versão de teste 0.1.0 escrita, **ainda não compilada nem testada** (os itens seguem desmarcados até lá).
+- Fase 1: serviço Media3, audio focus, notificação, arquivos locais, aleatório, anterior/próxima
+- Fase 2: lista e busca da biblioteca local, tema dinâmico claro/escuro
+- Fase 3: busca e streaming no Audius, com nome do artista
+- Para gerar o APK: mover `ci/apk.yml` para `.github/workflows/apk.yml`
 
 ## Inventário do repositório
 - Raiz: `README.md`, `CLAUDE.md`, `CHECKLIST.md`, `settings.gradle.kts`, `.gitignore`
 - `docs/`: `DESCRICAO.md`, `ARQUITETURA.md`, `ATUALIZACAO.md`
 - `.claude/skills/`: `android-mobile-dev`, `code-review-fix`
-- `app/`: vazio
-- `core/` (vazios): `common`, `data`, `database`, `designsystem`, `model`, `network`, `player`, `updater`
+- `app/`: tela única (`MainActivity.kt`)
+- `ci/apk.yml`: build do APK
+- `core/`: `player` e `network` com código; `common`, `data`, `database`, `designsystem`, `model`, `updater` vazios
 - `feature/` (vazios): `coverflow`, `downloads`, `home`, `library`, `nowplaying`, `playlists`, `search`, `settings`
 
 ## Base do projeto
