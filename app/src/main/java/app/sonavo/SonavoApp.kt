@@ -715,12 +715,7 @@ private fun LiquidBottomDock(
         shadowElevation = 14.dp,
         modifier = modifier
             .fillMaxWidth()
-            .height(66.dp)
-            .hazeEffect(state = hazeState) {
-                    blurRadius = 12.dp
-                    tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f)))
-                    noiseFactor = 0f
-                },
+            .height(66.dp),
     ) {
         BoxWithConstraints(
             modifier = Modifier
