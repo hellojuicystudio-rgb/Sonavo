@@ -3,6 +3,7 @@ package app.sonavo
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -68,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -496,26 +498,6 @@ fun SonavoApp(
                     }
                 }
 
-                // Floating Mini Player (desce suavemente para 16dp quando o dock oculta no scroll)
-                if (!showNowPlaying && playbackSnapshot.currentTrack != null) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, bottom = miniPlayerBottomMargin),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LiquidMiniPlayer(
-                            snapshot = playbackSnapshot,
-                            hazeState = hazeState,
-                            onExpand = { showNowPlaying = true },
-                            onTogglePlayPause = viewModel::togglePlayPause,
-                            modifier = Modifier.widthIn(max = 560.dp),
-                        )
-                    }
-                }
-
                 // Bottom Liquid Blur Dock (oculta ao rolar para baixo)
                 if (!showNowPlaying && !useRail && isTopLevelRoute) {
                     Box(
@@ -542,7 +524,7 @@ fun SonavoApp(
                     }
                 }
 
-                // Blur Backdrop + Liquid Morphing Full Player
+                // Backdrop do player expandido: mantém o blur do conteúdo atrás do player.
                 AnimatedVisibility(
                     visible = showNowPlaying && playbackSnapshot.currentTrack != null,
                     enter = fadeIn(),
@@ -551,7 +533,7 @@ fun SonavoApp(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.22f))
+                            .background(Color.Black.copy(alpha = 0.18f))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -559,38 +541,37 @@ fun SonavoApp(
                     )
                 }
 
-                AnimatedVisibility(
-                    visible = showNowPlaying && playbackSnapshot.currentTrack != null,
-                    enter = slideInVertically(
-                        initialOffsetY = { it / 2 },
-                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 300f),
-                    ) + scaleIn(
-                        initialScale = 0.90f,
-                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 300f),
-                    ) + fadeIn(),
-                    exit = slideOutVertically(
-                        targetOffsetY = { it / 2 },
-                        animationSpec = spring(stiffness = 380f),
-                    ) + scaleOut(targetScale = 0.92f) + fadeOut(),
-                ) {
-                    val activeTrack = playbackSnapshot.currentTrack
-                    NowPlayingScreen(
+                // Um único container faz o Liquid Transform entre mini-player e player completo.
+                if (playbackSnapshot.currentTrack != null) {
+                    LiquidTransformPlayer(
                         snapshot = playbackSnapshot,
-                        isLiked = activeTrack != null && activeTrack.id in likedIds,
-                        playlists = playlists,
-                        onClose = { showNowPlaying = false },
+                        expanded = showNowPlaying,
+                        hazeState = hazeState,
+                        collapsedBottomMargin = miniPlayerBottomMargin,
+                        onExpand = { showNowPlaying = true },
                         onTogglePlayPause = viewModel::togglePlayPause,
-                        onSeek = viewModel::seekTo,
-                        onSkipPrevious = viewModel::skipPrevious,
-                        onSkipNext = viewModel::skipNext,
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        onCycleRepeat = viewModel::cycleRepeat,
-                        onToggleLike = viewModel::toggleLike,
-                        onJumpToQueueIndex = viewModel::jumpToQueueIndex,
-                        onMoveQueueItem = viewModel::moveQueueItem,
-                        onRemoveQueueItem = viewModel::removeQueueItem,
-                        onAddToPlaylist = viewModel::addTrackToPlaylist,
-                        onCreateAndAddPlaylist = viewModel::createAndAddPlaylist,
+                        expandedContent = {
+                            val activeTrack = playbackSnapshot.currentTrack
+                            NowPlayingScreen(
+                                snapshot = playbackSnapshot,
+                                isLiked = activeTrack != null && activeTrack.id in likedIds,
+                                playlists = playlists,
+                                onClose = { showNowPlaying = false },
+                                onTogglePlayPause = viewModel::togglePlayPause,
+                                onSeek = viewModel::seekTo,
+                                onSkipPrevious = viewModel::skipPrevious,
+                                onSkipNext = viewModel::skipNext,
+                                onToggleShuffle = viewModel::toggleShuffle,
+                                onCycleRepeat = viewModel::cycleRepeat,
+                                onToggleLike = viewModel::toggleLike,
+                                onJumpToQueueIndex = viewModel::jumpToQueueIndex,
+                                onMoveQueueItem = viewModel::moveQueueItem,
+                                onRemoveQueueItem = viewModel::removeQueueItem,
+                                onAddToPlaylist = viewModel::addTrackToPlaylist,
+                                onCreateAndAddPlaylist = viewModel::createAndAddPlaylist,
+                            )
+                        },
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
@@ -632,6 +613,92 @@ fun SonavoApp(
 }
 
 @Composable
+private fun LiquidTransformPlayer(
+    snapshot: PlaybackSnapshot,
+    expanded: Boolean,
+    hazeState: HazeState,
+    collapsedBottomMargin: androidx.compose.ui.unit.Dp,
+    onExpand: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    expandedContent: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val playerHeight by animateDpAsState(
+            targetValue = if (expanded) maxHeight else 68.dp,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
+            label = "liquidPlayerHeight",
+        )
+        val horizontalInset by animateDpAsState(
+            targetValue = if (expanded) 0.dp else 16.dp,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
+            label = "liquidPlayerInset",
+        )
+        val bottomInset by animateDpAsState(
+            targetValue = if (expanded) 0.dp else collapsedBottomMargin,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
+            label = "liquidPlayerBottom",
+        )
+        val cornerRadius by animateDpAsState(
+            targetValue = if (expanded) 0.dp else 24.dp,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 300f),
+            label = "liquidPlayerCorner",
+        )
+        val elevation by animateDpAsState(
+            targetValue = if (expanded) 0.dp else 12.dp,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 300f),
+            label = "liquidPlayerElevation",
+        )
+        val containerColor by animateColorAsState(
+            targetValue = if (expanded) {
+                MaterialTheme.colorScheme.surface
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.68f)
+            },
+            animationSpec = tween(durationMillis = 420),
+            label = "liquidPlayerColor",
+        )
+        val shape = RoundedCornerShape(cornerRadius)
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = horizontalInset)
+                .height(playerHeight)
+                .offset(y = -bottomInset)
+                .shadow(elevation, shape, clip = false)
+                .clip(shape)
+                .background(containerColor),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            AnimatedVisibility(
+                visible = !expanded,
+                enter = fadeIn(animationSpec = tween(180)),
+                exit = fadeOut(animationSpec = tween(120)),
+            ) {
+                LiquidMiniPlayer(
+                    snapshot = snapshot,
+                    hazeState = hazeState,
+                    onExpand = onExpand,
+                    onTogglePlayPause = onTogglePlayPause,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn(animationSpec = tween(240, delayMillis = 70)),
+                exit = fadeOut(animationSpec = tween(110)),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                expandedContent()
+            }
+        }
+    }
+}
+
+@Composable
 private fun LiquidBottomDock(
     destinations: List<TopLevelDestination>,
     selectedIndex: Int,
@@ -641,16 +708,22 @@ private fun LiquidBottomDock(
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LiquidGlassSurface(
+    Surface(
         shape = RoundedCornerShape(30.dp),
-        elevation = 14.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.30f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            Color.White.copy(alpha = 0.14f),
+        ),
+        shadowElevation = 14.dp,
         modifier = modifier
             .fillMaxWidth()
             .height(66.dp)
             .hazeBlur(
                 input = HazeInput.Sources(hazeState),
                 style = HazeBlurStyle {
-                    blurRadius(14.dp)
+                    blurRadius(12.dp)
                     colorEffects(listOf(HazeColorEffect.tint(Color.White.copy(alpha = 0.10f))))
                 },
                 performanceMode = HazePerformanceMode.Default,
