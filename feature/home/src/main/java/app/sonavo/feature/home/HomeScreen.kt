@@ -695,7 +695,7 @@ fun HomeScreen(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                 )
                 Text(
-                    text = "Buscas no catálogo gratuito do Audius. A disponibilidade varia por artista.",
+                    text = "Buscas nos catálogos gratuitos Audius e Jamendo. A disponibilidade varia por artista.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
