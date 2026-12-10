@@ -90,6 +90,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.sonavo.designsystem.components.AnimatedEqualizerBars
 import app.sonavo.designsystem.components.CoverArtImage
 import app.sonavo.designsystem.components.LiquidGlassSurface
 import app.sonavo.designsystem.theme.SonavoTheme
