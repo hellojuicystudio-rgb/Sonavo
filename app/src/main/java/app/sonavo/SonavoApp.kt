@@ -516,6 +516,7 @@ fun SonavoApp(
                         LiquidBottomDock(
                             destinations = topDestinations,
                             selectedIndex = selectedTopIndex,
+                            currentTrack = playbackSnapshot.currentTrack,
                             enabled = dockVisible,
                             onSelect = { dest -> navigateTopLevel(dest.route) },
                         )
@@ -615,6 +616,7 @@ fun SonavoApp(
 private fun LiquidBottomDock(
     destinations: List<TopLevelDestination>,
     selectedIndex: Int,
+    currentTrack: app.sonavo.model.Track?,
     enabled: Boolean,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
@@ -631,6 +633,11 @@ private fun LiquidBottomDock(
                 .fillMaxSize()
                 .padding(6.dp),
         ) {
+            GlassArtworkBackdrop(
+                artworkUri = currentTrack?.artworkUri,
+                accentIndex = currentTrack?.accentIndex ?: 0,
+                modifier = Modifier.matchParentSize(),
+            )
             val itemWidth = maxWidth / destinations.size
             val indicatorOffset by animateDpAsState(
                 targetValue = itemWidth * selectedIndex,
@@ -715,61 +722,111 @@ private fun LiquidMiniPlayer(
         elevation = 12.dp,
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(68.dp)
             .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onExpand)
             .testTag("mini_player"),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CoverArtImage(
+        Box(modifier = Modifier.fillMaxSize()) {
+            GlassArtworkBackdrop(
                 artworkUri = track.artworkUri,
                 accentIndex = track.accentIndex,
-                contentDescription = "Capa de ${track.title}",
-                shape = RoundedCornerShape(15.dp),
-                modifier = Modifier.size(46.dp),
+                modifier = Modifier.matchParentSize(),
             )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track.title,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = track.artist,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Surface(
-                onClick = onTogglePlayPause,
-                shape = RoundedCornerShape(15.dp),
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+            Row(
                 modifier = Modifier
-                    .size(42.dp)
-                    .testTag("mini_player_play_pause"),
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (snapshot.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (snapshot.isPlaying) "Pausar" else "Tocar",
+                CoverArtImage(
+                    artworkUri = track.artworkUri,
+                    accentIndex = track.accentIndex,
+                    contentDescription = "Capa de ${track.title}",
+                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier.size(46.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Text(
+                        text = track.artist,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                AnimatedEqualizerBars(
+                    isPlaying = snapshot.isPlaying,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+                Surface(
+                    onClick = onTogglePlayPause,
+                    shape = RoundedCornerShape(15.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .testTag("mini_player_play_pause"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (snapshot.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (snapshot.isPlaying) "Pausar" else "Tocar",
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GlassArtworkBackdrop(
+    artworkUri: String?,
+    accentIndex: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        val blurLayer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Modifier
+                .fillMaxSize()
+                .blur(34.dp, BlurredEdgeTreatment.Unbounded)
+                .graphicsLayer { alpha = 0.62f }
+        } else {
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = 0.18f }
+        }
+        CoverArtImage(
+            artworkUri = artworkUri,
+            accentIndex = accentIndex,
+            contentDescription = null,
+            shape = RoundedCornerShape(24.dp),
+            modifier = blurLayer,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.30f),
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.66f),
+                        ),
+                    ),
+                ),
+        )
     }
 }
