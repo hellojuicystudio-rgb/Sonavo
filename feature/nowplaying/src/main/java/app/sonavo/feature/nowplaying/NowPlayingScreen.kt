@@ -125,21 +125,21 @@ fun NowPlayingScreen(
     // Escala fluida do protótipo (.playing .cover-art { transform: scale(1.045); })
     val artScale by animateFloatAsState(
         targetValue = if (snapshot.isPlaying) 1.045f else 0.97f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 240f),
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 145f),
         label = "artScale",
     )
 
     // Borda morfológica da capa (30dp pausado -> 38dp tocando)
     val coverCorner by animateDpAsState(
         targetValue = if (snapshot.isPlaying) 38.dp else 30.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 280f),
+        animationSpec = spring(dampingRatio = 0.90f, stiffness = 155f),
         label = "coverCorner",
     )
 
     // Morfismo do botão Play/Pause do protótipo (26dp pausado -> círculo 37dp tocando)
     val playButtonCorner by animateDpAsState(
         targetValue = if (snapshot.isPlaying) 37.dp else 26.dp,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 320f),
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 170f),
         label = "playCorner",
     )
 
