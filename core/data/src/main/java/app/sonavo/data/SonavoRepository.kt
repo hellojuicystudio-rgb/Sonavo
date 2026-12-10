@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
+import java.text.Normalizer
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 
@@ -141,11 +143,26 @@ class SonavoRepository(private val context: Context) {
             cacheCreatorSnapshots(raw)
             val audiusMapped = raw.map { it.toDomain() }
             val jamendoMapped = searchJamendo(query).getOrDefault(emptyList())
-            val mapped = (audiusMapped + jamendoMapped).distinctBy { it.id }
+            // A busca dos catálogos pode retornar correspondências em tags/álbuns.
+            // Só exibimos faixas cujo título OU artista contenha todos os termos digitados.
+            val terms = normalizeSearchText(query).split(Regex("\\s+")).filter { it.isNotBlank() }
+            val mapped = (audiusMapped + jamendoMapped)
+                .distinctBy { it.id }
+                .filter { track ->
+                    val metadata = normalizeSearchText("${track.title} ${track.artist}")
+                    terms.isNotEmpty() && terms.all { term -> metadata.contains(term) }
+                }
             indexTracks(mapped)
             mapped
         }
     }
+
+    private fun normalizeSearchText(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
 
     suspend fun loadArtistCreatorDetails(artist: Artist) {
         val existing = _artistCreatorDetails.value[artist.name]
