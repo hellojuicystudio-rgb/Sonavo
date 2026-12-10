@@ -3,14 +3,13 @@ package app.sonavo.feature.search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,13 +19,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,16 +42,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.sonavo.designsystem.components.SectionHeader
+import androidx.compose.ui.unit.sp
+import app.sonavo.designsystem.components.ExpressiveFilterChip
+import app.sonavo.designsystem.components.SectionLabel
 import app.sonavo.designsystem.components.TrackRow
 import app.sonavo.model.Track
 
-@OptIn(ExperimentalLayoutApi::class)
+private data class BrowseCategory(
+    val title: String,
+    val queryTerm: String,
+    val color: Color,
+    val icon: ImageVector,
+)
+
 @Composable
 fun SearchScreen(
     query: String,
@@ -71,8 +84,17 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     var sourceFilter by remember { mutableIntStateOf(0) } // 0=Tudo, 1=Local, 2=Audius
 
+    val categories = remember {
+        listOf(
+            BrowseCategory("Lofi & Chill", "Lofi", Color(0xFF386A20), Icons.Rounded.Headphones),
+            BrowseCategory("Synthwave", "Synthwave", Color(0xFF6750A4), Icons.Rounded.Album),
+            BrowseCategory("Acústico", "Acoustic", Color(0xFF9C4146), Icons.Rounded.MusicNote),
+            BrowseCategory("Paradas", "Electronic", Color(0xFF006493), Icons.AutoMirrored.Rounded.TrendingUp),
+        )
+    }
+
     val filteredLocal = remember(query, localTracks) {
-        if (query.isBlank()) emptyList()
+        if (query.isBlank()) localTracks.take(8)
         else localTracks.filter {
             it.title.contains(query, ignoreCase = true) ||
                 it.artist.contains(query, ignoreCase = true) ||
@@ -80,218 +102,237 @@ fun SearchScreen(
         }
     }
 
-    val quickTopics = remember { listOf("Lo-Fi", "Ambient", "Electronic", "Jazz", "Acoustic", "Synthwave") }
-
-    Column(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = "Buscar",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 14.dp, bottom = 185.dp),
+    ) {
+        // Cabeçalho Buscar + barra em pílula
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
             ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    placeholder = { Text("Músicas, artistas ou Audius") },
-                    leadingIcon = {
-                        Icon(Icons.Rounded.Search, contentDescription = null)
-                    },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(
-                                onClick = { onQueryChange("") },
-                                modifier = Modifier.minimumInteractiveComponentSize(),
-                            ) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Limpar busca")
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                Text(
+                    text = "Buscar",
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.5).sp,
                     ),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(
-                        onSearch = {
-                            focusManager.clearFocus()
-                            if (query.isNotBlank()) onSubmitRemoteSearch(query)
-                        },
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("search_input"),
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
 
-                Button(
-                    onClick = {
-                        focusManager.clearFocus()
-                        if (query.isNotBlank()) onSubmitRemoteSearch(query)
-                    },
-                    enabled = query.isNotBlank() && !isSearchingRemote,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .height(52.dp)
-                        .testTag("search_submit"),
-                ) {
-                    Text("Ir")
-                }
-            }
+                Spacer(Modifier.height(14.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Tudo", "Local", "Audius").forEachIndexed { index, label ->
-                    FilterChip(
-                        selected = sourceFilter == index,
-                        onClick = { sourceFilter = index },
-                        label = { Text(label) },
-                        modifier = Modifier.minimumInteractiveComponentSize(),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        placeholder = {
+                            Text(
+                                text = "O que você quer ouvir?",
+                                fontSize = 14.sp,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Search, contentDescription = null)
+                        },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { onQueryChange("") },
+                                    modifier = Modifier.minimumInteractiveComponentSize(),
+                                ) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Limpar busca")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = Color.Transparent,
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                focusManager.clearFocus()
+                                if (query.isNotBlank()) onSubmitRemoteSearch(query)
+                            },
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("search_input"),
                     )
+
+                    if (query.isNotBlank()) {
+                        Button(
+                            onClick = {
+                                focusManager.clearFocus()
+                                onSubmitRemoteSearch(query)
+                            },
+                            enabled = !isSearchingRemote,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .height(52.dp)
+                                .testTag("search_submit"),
+                        ) {
+                            Text("Ir")
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
+
+                SectionLabel(text = "Navegar por seções")
+
+                Spacer(Modifier.height(10.dp))
+
+                // Grade 2x2 colorida com ícones rotacionados em marca d'água
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    categories.chunked(2).forEach { rowCats ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            rowCats.forEach { cat ->
+                                Surface(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        onQueryChange(cat.queryTerm)
+                                        onSubmitRemoteSearch(cat.queryTerm)
+                                    },
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = cat.color,
+                                    shadowElevation = 4.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(84.dp),
+                                ) {
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        Text(
+                                            text = cat.title,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White,
+                                            modifier = Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(14.dp),
+                                        )
+                                        Icon(
+                                            imageVector = cat.icon,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .offset(x = 6.dp, y = 8.dp)
+                                                .size(56.dp)
+                                                .rotate(-15f)
+                                                .alpha(0.25f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                // Filtros expressivos
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Tudo", "Local", "Audius").forEachIndexed { index, label ->
+                        ExpressiveFilterChip(
+                            text = label,
+                            selected = sourceFilter == index,
+                            onClick = { sourceFilter = index },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                SectionLabel(
+                    text = if (query.isBlank()) "Sugestões" else "Resultados",
+                )
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+
+        if (isSearchingRemote) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
                 }
             }
         }
 
-        if (query.isBlank()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
+        if (!searchError.isNullOrBlank()) {
+            item {
                 Text(
-                    text = "Explorar estilos no Audius",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = searchError,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    quickTopics.forEach { tag ->
-                        AssistChip(
-                            onClick = {
-                                onQueryChange(tag)
-                                onSubmitRemoteSearch(tag)
-                            },
-                            label = { Text(tag) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.GraphicEq,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                            modifier = Modifier.minimumInteractiveComponentSize(),
-                        )
-                    }
-                }
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth(),
+            }
+        }
+
+        if (sourceFilter != 2 && filteredLocal.isNotEmpty()) {
+            itemsIndexed(filteredLocal, key = { _, t -> "srch_loc_${t.id}" }) { index, track ->
+                TrackRow(
+                    track = track,
+                    isCurrentTrack = currentTrack?.id == track.id,
+                    isPlaying = isPlaying && currentTrack?.id == track.id,
+                    isLiked = track.id in likedIds,
+                    onClick = { onPlayTrack(filteredLocal, index) },
+                    onToggleLike = { onToggleLike(track) },
+                )
+            }
+        }
+
+        if (sourceFilter != 1 && remoteResults.isNotEmpty()) {
+            itemsIndexed(remoteResults, key = { _, t -> "srch_rem_${t.id}" }) { index, track ->
+                TrackRow(
+                    track = track,
+                    isCurrentTrack = currentTrack?.id == track.id,
+                    isPlaying = isPlaying && currentTrack?.id == track.id,
+                    isLiked = track.id in likedIds,
+                    onClick = { onPlayTrack(remoteResults, index) },
+                    onToggleLike = { onToggleLike(track) },
+                )
+            }
+        }
+
+        if (!isSearchingRemote && filteredLocal.isEmpty() && remoteResults.isEmpty() && searchError == null) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "A busca local filtra instantaneamente enquanto você digita. Toque em \"Ir\" ou em um estilo acima para buscar no catálogo gratuito do Audius.",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = if (query.isBlank()) {
+                            "Toque em uma seção acima ou digite para buscar no catálogo gratuito do Audius e nos arquivos locais."
+                        } else {
+                            "Nenhuma faixa encontrada. Toque em \"Ir\" para pesquisar no Audius."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
+                        textAlign = TextAlign.Center,
                     )
-                }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 185.dp),
-            ) {
-                if (isSearchingRemote) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                }
-
-                if (!searchError.isNullOrBlank()) {
-                    item {
-                        Text(
-                            text = searchError,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-
-                if (sourceFilter != 2 && filteredLocal.isNotEmpty()) {
-                    item {
-                        SectionHeader(
-                            title = "Na sua biblioteca",
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                        )
-                    }
-                    itemsIndexed(filteredLocal, key = { _, t -> "srch_loc_${t.id}" }) { index, track ->
-                        TrackRow(
-                            track = track,
-                            isCurrentTrack = currentTrack?.id == track.id,
-                            isPlaying = isPlaying && currentTrack?.id == track.id,
-                            isLiked = track.id in likedIds,
-                            onClick = { onPlayTrack(filteredLocal, index) },
-                            onToggleLike = { onToggleLike(track) },
-                        )
-                    }
-                }
-
-                if (sourceFilter != 1 && remoteResults.isNotEmpty()) {
-                    item {
-                        SectionHeader(
-                            title = "Resultados no Audius",
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                        )
-                    }
-                    itemsIndexed(remoteResults, key = { _, t -> "srch_rem_${t.id}" }) { index, track ->
-                        TrackRow(
-                            track = track,
-                            isCurrentTrack = currentTrack?.id == track.id,
-                            isPlaying = isPlaying && currentTrack?.id == track.id,
-                            isLiked = track.id in likedIds,
-                            onClick = { onPlayTrack(remoteResults, index) },
-                            onToggleLike = { onToggleLike(track) },
-                        )
-                    }
-                }
-
-                if (!isSearchingRemote && filteredLocal.isEmpty() && remoteResults.isEmpty() && searchError == null) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "Nenhuma faixa encontrada. Toque em \"Ir\" para buscar no Audius.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
                 }
             }
         }

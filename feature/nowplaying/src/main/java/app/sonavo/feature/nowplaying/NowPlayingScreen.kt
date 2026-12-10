@@ -117,11 +117,18 @@ fun NowPlayingScreen(
         label = "nowPlayingAmbient",
     )
 
-    // Escala fluida do protótipo (.playing .cover-art { transform: scale(1.04); })
+    // Escala fluida do protótipo (.playing .cover-art { transform: scale(1.045); })
     val artScale by animateFloatAsState(
-        targetValue = if (snapshot.isPlaying) 1.03f else 0.96f,
+        targetValue = if (snapshot.isPlaying) 1.045f else 0.97f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 240f),
         label = "artScale",
+    )
+
+    // Borda morfológica da capa (30dp pausado -> 38dp tocando)
+    val coverCorner by animateDpAsState(
+        targetValue = if (snapshot.isPlaying) 38.dp else 30.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 280f),
+        label = "coverCorner",
     )
 
     // Morfismo do botão Play/Pause do protótipo (26dp pausado -> círculo 37dp tocando)
@@ -174,7 +181,7 @@ fun NowPlayingScreen(
                 }
 
                 Text(
-                    text = "TOCANDO AGORA",
+                    text = "TOCANDO DA PLAYLIST",
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -247,12 +254,12 @@ fun NowPlayingScreen(
                         artworkUri = track.artworkUri,
                         accentIndex = track.accentIndex,
                         contentDescription = "Capa de ${track.title}",
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(coverCorner),
                         modifier = Modifier
                             .fillMaxSize()
                             .shadow(
                                 elevation = 18.dp,
-                                shape = RoundedCornerShape(28.dp),
+                                shape = RoundedCornerShape(coverCorner),
                                 ambientColor = ambientColor,
                             ),
                     )
@@ -329,11 +336,11 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                // Controles do protótipo: tonal squircle 56dp (20dp radius) + play morph 74dp
+                // Controles do protótipo: SpaceBetween, tonal squircle 52dp (18dp radius) + play morph 74dp
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     IconButton(
                         onClick = onToggleShuffle,
@@ -354,13 +361,13 @@ fun NowPlayingScreen(
 
                     FilledTonalIconButton(
                         onClick = onSkipPrevious,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         ),
                         modifier = Modifier
-                            .size(56.dp)
+                            .size(52.dp)
                             .testTag("now_playing_prev"),
                     ) {
                         Icon(
@@ -390,13 +397,13 @@ fun NowPlayingScreen(
 
                     FilledTonalIconButton(
                         onClick = onSkipNext,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         ),
                         modifier = Modifier
-                            .size(56.dp)
+                            .size(52.dp)
                             .testTag("now_playing_next"),
                     ) {
                         Icon(

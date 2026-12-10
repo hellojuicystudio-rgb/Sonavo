@@ -10,6 +10,7 @@ import app.sonavo.data.SonavoRepository
 import app.sonavo.model.Album
 import app.sonavo.model.AppSettings
 import app.sonavo.model.Artist
+import app.sonavo.model.ArtistCreatorDetails
 import app.sonavo.model.PlaybackSnapshot
 import app.sonavo.model.Playlist
 import app.sonavo.model.ThemePreference
@@ -38,9 +39,11 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
     val audiusLoading: StateFlow<Boolean> = repository.audiusLoading
     val audiusError: StateFlow<String?> = repository.audiusError
     val likedIds: StateFlow<Set<String>> = repository.likedIds
+    val followedArtistIds: StateFlow<Set<String>> = repository.followedArtistIds
     val playlists: StateFlow<List<Playlist>> = repository.playlists
     val settings: StateFlow<AppSettings> = repository.settings
     val trackCatalog: StateFlow<Map<String, Track>> = repository.trackCatalog
+    val artistCreatorDetails: StateFlow<Map<String, ArtistCreatorDetails>> = repository.artistCreatorDetails
     val playbackSnapshot: StateFlow<PlaybackSnapshot> = playerController.snapshot
 
     val libraryTracks: StateFlow<List<Track>> = combine(
@@ -114,6 +117,10 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { repository.refreshAudiusTrending() }
     }
 
+    fun loadArtistDetails(artist: Artist) {
+        viewModelScope.launch { repository.loadArtistCreatorDetails(artist) }
+    }
+
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
         if (query.isBlank()) {
@@ -162,6 +169,7 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
     fun removeQueueItem(index: Int) = playerController.removeQueueItem(index)
 
     fun toggleLike(track: Track) = repository.toggleLike(track)
+    fun toggleFollowArtist(artistId: String) = repository.toggleFollowArtist(artistId)
     fun createPlaylist(name: String, desc: String) = repository.createPlaylist(name, desc)
     fun deletePlaylist(id: String) = repository.deletePlaylist(id)
     fun addTrackToPlaylist(playlistId: String, track: Track) = repository.addTrackToPlaylist(playlistId, track)

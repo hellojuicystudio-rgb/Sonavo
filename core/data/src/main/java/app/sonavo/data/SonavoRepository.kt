@@ -9,22 +9,30 @@ import app.sonavo.database.SonavoLocalStore
 import app.sonavo.model.Album
 import app.sonavo.model.AppSettings
 import app.sonavo.model.Artist
+import app.sonavo.model.ArtistCreatorDetails
 import app.sonavo.model.AudioSource
+import app.sonavo.model.ExternalArtistLink
+import app.sonavo.model.ExternalLinkCategory
 import app.sonavo.model.LicenseInfo
 import app.sonavo.model.Playlist
 import app.sonavo.model.ThemePreference
 import app.sonavo.model.Track
 import app.sonavo.network.Audius
+import app.sonavo.network.MusicBrainz
+import app.sonavo.network.MusicBrainzLink
 import app.sonavo.network.RemoteTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.URLEncoder
 import java.util.UUID
 import kotlin.math.abs
 
@@ -47,6 +55,9 @@ class SonavoRepository(private val context: Context) {
     private val _likedIds = MutableStateFlow<Set<String>>(emptySet())
     val likedIds: StateFlow<Set<String>> = _likedIds.asStateFlow()
 
+    private val _followedArtistIds = MutableStateFlow<Set<String>>(emptySet())
+    val followedArtistIds: StateFlow<Set<String>> = _followedArtistIds.asStateFlow()
+
     private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
     val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
 
@@ -56,10 +67,14 @@ class SonavoRepository(private val context: Context) {
     private val _trackCatalog = MutableStateFlow<Map<String, Track>>(emptyMap())
     val trackCatalog: StateFlow<Map<String, Track>> = _trackCatalog.asStateFlow()
 
+    private val _artistCreatorDetails = MutableStateFlow<Map<String, ArtistCreatorDetails>>(emptyMap())
+    val artistCreatorDetails: StateFlow<Map<String, ArtistCreatorDetails>> = _artistCreatorDetails.asStateFlow()
+
     init {
         scope.launch {
             val saved = store.load()
             _likedIds.value = saved.likedTrackIds.toSet()
+            _followedArtistIds.value = saved.followedArtistIds.toSet()
             _playlists.value = saved.playlists
             _settings.value = saved.settings
         }
@@ -77,6 +92,7 @@ class SonavoRepository(private val context: Context) {
         runCatching {
             withContext(Dispatchers.IO) { Audius.trending(limit = 20) }
         }.onSuccess { list ->
+            cacheCreatorSnapshots(list)
             val mapped = list.map { it.toDomain() }
             _audiusTrending.value = mapped
             indexTracks(mapped)
@@ -90,9 +106,160 @@ class SonavoRepository(private val context: Context) {
         if (query.isBlank()) return Result.success(emptyList())
         return runCatching {
             val raw = withContext(Dispatchers.IO) { Audius.search(query) }
+            cacheCreatorSnapshots(raw)
             val mapped = raw.map { it.toDomain() }
             indexTracks(mapped)
             mapped
+        }
+    }
+
+    suspend fun loadArtistCreatorDetails(artist: Artist) {
+        val existing = _artistCreatorDetails.value[artist.name]
+        if (existing != null && !existing.isLoading && existing.externalLinks.any { it.category == ExternalLinkCategory.SHOWS }) {
+            // Já carregado anteriormente com redes e fontes de shows
+            if (artist.remoteUserId == null || existing.discographyTracks.isNotEmpty()) return
+        }
+
+        _artistCreatorDetails.update { current ->
+            val seed = existing ?: ArtistCreatorDetails(
+                artistName = artist.name,
+                remoteUserId = artist.remoteUserId,
+                isVerified = artist.isVerified,
+                followerCount = artist.followerCount,
+                coverPhotoUrl = artist.coverPhotoUrl,
+            )
+            current + (artist.name to seed.copy(isLoading = true))
+        }
+
+        coroutineScope {
+            val profileDeferred = async(Dispatchers.IO) {
+                artist.remoteUserId?.let { Audius.fetchUserProfile(it) }
+            }
+            val tracksDeferred = async(Dispatchers.IO) {
+                artist.remoteUserId?.let { Audius.fetchUserTracks(it, limit = 25) }.orEmpty()
+            }
+            val mbDeferred = async(Dispatchers.IO) {
+                MusicBrainz.lookupArtist(artist.name)
+            }
+
+            val audiusProfile = profileDeferred.await()
+            val audiusRemoteTracks = tracksDeferred.await()
+            val mbInfo = mbDeferred.await()
+
+            val discography = audiusRemoteTracks.map { it.toDomain() }
+            indexTracks(discography)
+
+            val prev = _artistCreatorDetails.value[artist.name]
+            val links = buildList {
+                // Links do perfil Audius (se aplicável)
+                val handle = audiusProfile?.handle?.takeIf { it.isNotBlank() } ?: prev?.handle
+                if (!handle.isNullOrBlank()) {
+                    add(
+                        ExternalArtistLink(
+                            label = "Perfil Audius (@$handle)",
+                            url = "https://audius.co/$handle",
+                            category = ExternalLinkCategory.OFFICIAL,
+                        ),
+                    )
+                }
+                audiusProfile?.website?.takeIf { it.startsWith("http") }?.let {
+                    add(ExternalArtistLink("Site oficial", it, ExternalLinkCategory.OFFICIAL))
+                }
+                audiusProfile?.instagramHandle?.takeIf { it.isNotBlank() }?.let {
+                    add(
+                        ExternalArtistLink(
+                            label = "Instagram (@$it)",
+                            url = "https://instagram.com/${it.removePrefix("@")}",
+                            category = ExternalLinkCategory.SOCIAL,
+                        ),
+                    )
+                }
+                audiusProfile?.twitterHandle?.takeIf { it.isNotBlank() }?.let {
+                    add(
+                        ExternalArtistLink(
+                            label = "X / Twitter (@$it)",
+                            url = "https://x.com/${it.removePrefix("@")}",
+                            category = ExternalLinkCategory.SOCIAL,
+                        ),
+                    )
+                }
+                audiusProfile?.tiktokHandle?.takeIf { it.isNotBlank() }?.let {
+                    add(
+                        ExternalArtistLink(
+                            label = "TikTok (@$it)",
+                            url = "https://tiktok.com/@${it.removePrefix("@")}",
+                            category = ExternalLinkCategory.SOCIAL,
+                        ),
+                    )
+                }
+
+                // Links já cacheados dos metadados da faixa Audius
+                prev?.externalLinks?.forEach { add(it) }
+
+                // Links oficiais verificados no MusicBrainz
+                mbInfo?.links?.forEach { link ->
+                    val cat = when (link.kind) {
+                        MusicBrainzLink.LinkKind.SOCIAL -> ExternalLinkCategory.SOCIAL
+                        MusicBrainzLink.LinkKind.SHOWS -> ExternalLinkCategory.SHOWS
+                        MusicBrainzLink.LinkKind.OFFICIAL -> ExternalLinkCategory.OFFICIAL
+                    }
+                    add(ExternalArtistLink(link.label, link.url, cat))
+                }
+
+                // Fontes oficiais de agenda e shows ao vivo (consulta direta pelo nome do artista)
+                val encodedArtist = URLEncoder.encode(artist.name, "UTF-8")
+                if (none { "bandsintown" in it.url.lowercase() }) {
+                    add(
+                        ExternalArtistLink(
+                            label = "Bandsintown · Agenda e shows",
+                            url = "https://www.bandsintown.com/search?query=$encodedArtist",
+                            category = ExternalLinkCategory.SHOWS,
+                        ),
+                    )
+                }
+                if (none { "songkick" in it.url.lowercase() }) {
+                    add(
+                        ExternalArtistLink(
+                            label = "Songkick · Datas e turnês",
+                            url = "https://www.songkick.com/search?query=$encodedArtist&type=artists",
+                            category = ExternalLinkCategory.SHOWS,
+                        ),
+                    )
+                }
+                if (none { "setlist.fm" in it.url.lowercase() }) {
+                    add(
+                        ExternalArtistLink(
+                            label = "Setlist.fm · Histórico de shows",
+                            url = "https://www.setlist.fm/search?query=$encodedArtist",
+                            category = ExternalLinkCategory.SHOWS,
+                        ),
+                    )
+                }
+            }.distinctBy { it.url.trimEnd('/').lowercase() }
+
+            val mergedBio = audiusProfile?.bio?.takeIf { it.isNotBlank() }
+                ?: prev?.bio?.takeIf { it.isNotBlank() }
+                ?: mbInfo?.disambiguation?.takeIf { it.isNotBlank() }
+
+            val mergedLocation = audiusProfile?.location?.takeIf { it.isNotBlank() }
+                ?: prev?.location?.takeIf { it.isNotBlank() }
+                ?: mbInfo?.country?.takeIf { it.isNotBlank() }
+
+            val updated = ArtistCreatorDetails(
+                artistName = artist.name,
+                remoteUserId = artist.remoteUserId ?: prev?.remoteUserId,
+                handle = audiusProfile?.handle?.takeIf { it.isNotBlank() } ?: prev?.handle,
+                bio = mergedBio,
+                location = mergedLocation,
+                isVerified = (audiusProfile?.isVerified ?: false) || (prev?.isVerified ?: false) || artist.isVerified,
+                followerCount = maxOf(audiusProfile?.followerCount ?: 0, prev?.followerCount ?: 0, artist.followerCount),
+                coverPhotoUrl = audiusProfile?.coverPhotoUrl ?: prev?.coverPhotoUrl ?: artist.coverPhotoUrl,
+                externalLinks = links,
+                discographyTracks = discography,
+                isLoading = false,
+            )
+
+            _artistCreatorDetails.update { it + (artist.name to updated) }
         }
     }
 
@@ -116,11 +283,14 @@ class SonavoRepository(private val context: Context) {
     }
 
     fun buildArtists(tracks: List<Track>): List<Artist> {
+        val detailsMap = _artistCreatorDetails.value
         return tracks
             .groupBy { it.artist }
             .values
             .map { group ->
                 val first = group.first()
+                val cached = detailsMap[first.artist]
+                val remoteId = group.firstNotNullOfOrNull { it.remoteArtistId } ?: cached?.remoteUserId
                 Artist(
                     id = "artist_${abs(first.artist.hashCode())}",
                     name = first.artist,
@@ -128,6 +298,10 @@ class SonavoRepository(private val context: Context) {
                     trackCount = group.size,
                     artworkUri = group.firstNotNullOfOrNull { it.artworkUri },
                     accentIndex = first.accentIndex,
+                    remoteUserId = remoteId,
+                    isVerified = cached?.isVerified ?: (remoteId != null),
+                    followerCount = cached?.followerCount ?: 0,
+                    coverPhotoUrl = cached?.coverPhotoUrl,
                 )
             }
             .sortedBy { it.name.lowercase() }
@@ -137,6 +311,13 @@ class SonavoRepository(private val context: Context) {
         indexTracks(listOf(track))
         _likedIds.update { current ->
             if (track.id in current) current - track.id else current + track.id
+        }
+        persist()
+    }
+
+    fun toggleFollowArtist(artistId: String) {
+        _followedArtistIds.update { current ->
+            if (artistId in current) current - artistId else current + artistId
         }
         persist()
     }
@@ -267,6 +448,7 @@ class SonavoRepository(private val context: Context) {
     private fun persist() {
         val snapshot = LocalLibraryState(
             likedTrackIds = _likedIds.value.toList(),
+            followedArtistIds = _followedArtistIds.value.toList(),
             playlists = _playlists.value,
             settings = _settings.value,
         )
@@ -328,6 +510,74 @@ class SonavoRepository(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    private fun cacheCreatorSnapshots(tracks: List<RemoteTrack>) {
+        if (tracks.isEmpty()) return
+        _artistCreatorDetails.update { current ->
+            val mutable = current.toMutableMap()
+            tracks.forEach { raw ->
+                if (raw.artist.isBlank()) return@forEach
+                val prev = mutable[raw.artist]
+                val links = buildList {
+                    if (raw.artistHandle.isNotBlank()) {
+                        add(
+                            ExternalArtistLink(
+                                label = "Perfil Audius (@${raw.artistHandle})",
+                                url = "https://audius.co/${raw.artistHandle}",
+                                category = ExternalLinkCategory.OFFICIAL,
+                            ),
+                        )
+                    }
+                    if (raw.artistWebsite.startsWith("http")) {
+                        add(ExternalArtistLink("Site oficial", raw.artistWebsite, ExternalLinkCategory.OFFICIAL))
+                    }
+                    if (raw.artistInstagram.isNotBlank()) {
+                        add(
+                            ExternalArtistLink(
+                                label = "Instagram (@${raw.artistInstagram})",
+                                url = "https://instagram.com/${raw.artistInstagram.removePrefix("@")}",
+                                category = ExternalLinkCategory.SOCIAL,
+                            ),
+                        )
+                    }
+                    if (raw.artistTwitter.isNotBlank()) {
+                        add(
+                            ExternalArtistLink(
+                                label = "X / Twitter (@${raw.artistTwitter})",
+                                url = "https://x.com/${raw.artistTwitter.removePrefix("@")}",
+                                category = ExternalLinkCategory.SOCIAL,
+                            ),
+                        )
+                    }
+                    if (raw.artistTiktok.isNotBlank()) {
+                        add(
+                            ExternalArtistLink(
+                                label = "TikTok (@${raw.artistTiktok})",
+                                url = "https://tiktok.com/@${raw.artistTiktok.removePrefix("@")}",
+                                category = ExternalLinkCategory.SOCIAL,
+                            ),
+                        )
+                    }
+                    prev?.externalLinks?.forEach { add(it) }
+                }.distinctBy { it.url.trimEnd('/').lowercase() }
+
+                mutable[raw.artist] = ArtistCreatorDetails(
+                    artistName = raw.artist,
+                    remoteUserId = raw.artistId.takeIf { it.isNotBlank() } ?: prev?.remoteUserId,
+                    handle = raw.artistHandle.takeIf { it.isNotBlank() } ?: prev?.handle,
+                    bio = raw.artistBio.takeIf { it.isNotBlank() } ?: prev?.bio,
+                    location = raw.artistLocation.takeIf { it.isNotBlank() } ?: prev?.location,
+                    isVerified = raw.artistVerified || (prev?.isVerified ?: false),
+                    followerCount = maxOf(raw.artistFollowerCount, prev?.followerCount ?: 0),
+                    coverPhotoUrl = raw.artistCoverPhotoUrl ?: prev?.coverPhotoUrl,
+                    externalLinks = links,
+                    discographyTracks = prev?.discographyTracks ?: emptyList(),
+                    isLoading = prev?.isLoading ?: false,
+                )
+            }
+            mutable
+        }
+    }
+
     private fun RemoteTrack.toDomain(): Track {
         val trackId = if (id.isNotBlank()) "audius_$id" else "audius_${abs(url.hashCode())}"
         val albumKey = "audius_album_${abs((artist + genre).hashCode())}"
@@ -350,6 +600,7 @@ class SonavoRepository(private val context: Context) {
                 creditText = "$artist via Audius",
             ),
             accentIndex = abs((title + artist).hashCode()) % 3,
+            remoteArtistId = artistId.takeIf { it.isNotBlank() },
         )
     }
 }

@@ -1,8 +1,9 @@
 package app.sonavo.feature.playlists
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,29 +15,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,24 +52,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.sonavo.designsystem.components.CoverArtImage
+import app.sonavo.designsystem.components.ExpressiveFilterChip
 import app.sonavo.designsystem.components.TrackRow
+import app.sonavo.designsystem.components.ambientTintFor
+import app.sonavo.model.AudioSource
 import app.sonavo.model.Playlist
 import app.sonavo.model.Track
 
 @Composable
 fun PlaylistsScreen(
+    userName: String,
     playlists: List<Playlist>,
     likedTracks: List<Track>,
     trackCatalog: Map<String, Track>,
+    requestedSelectionId: String?,
     currentTrack: Track?,
     isPlaying: Boolean,
     likedIds: Set<String>,
+    onBackToLibrary: () -> Unit,
+    onClearRequestedSelection: () -> Unit,
     onCreatePlaylist: (String, String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
     onRemoveFromPlaylist: (String, String) -> Unit,
@@ -78,368 +89,355 @@ fun PlaylistsScreen(
     modifier: Modifier = Modifier,
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
-    var viewingLiked by remember { mutableStateOf(false) }
-    var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
+    var showHeaderMenu by remember { mutableStateOf(false) }
+    var activeSelection by remember {
+        mutableStateOf(
+            requestedSelectionId ?: playlists.firstOrNull()?.id ?: "liked",
+        )
+    }
+    var trackOptionsTarget by remember { mutableStateOf<Pair<Int, Track>?>(null) }
 
-    val activePlaylist = playlists.find { it.id == selectedPlaylistId }
-
-    BackHandler(enabled = viewingLiked || activePlaylist != null) {
-        viewingLiked = false
-        selectedPlaylistId = null
+    LaunchedEffect(requestedSelectionId) {
+        if (requestedSelectionId != null) {
+            activeSelection = requestedSelectionId
+            onClearRequestedSelection()
+        }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    val activePlaylist = if (activeSelection == "liked") {
+        null
+    } else {
+        playlists.find { it.id == activeSelection }
+    }
+
+    // Fallback para "liked" caso a playlist ativa tenha sido excluída
+    val viewingLiked = activeSelection == "liked" || activePlaylist == null
+    val displayedTitle = if (viewingLiked) "Músicas Curtidas" else activePlaylist!!.name
+    val displayedTracks = remember(viewingLiked, likedTracks, activePlaylist, trackCatalog) {
         if (viewingLiked) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = { viewingLiked = false },
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar")
-                }
-                Text(
-                    text = "Músicas curtidas",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                if (likedTracks.isNotEmpty()) {
-                    FilledTonalButton(
-                        onClick = { onPlayTrack(likedTracks, 0) },
-                        modifier = Modifier.minimumInteractiveComponentSize(),
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Tocar")
-                    }
-                }
-            }
-
-            if (likedTracks.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Toque no coração em qualquer faixa para salvar suas músicas favoritas no aparelho.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(bottom = 148.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    itemsIndexed(likedTracks, key = { _, t -> "liked_${t.id}" }) { index, track ->
-                        TrackRow(
-                            track = track,
-                            isCurrentTrack = currentTrack?.id == track.id,
-                            isPlaying = isPlaying && currentTrack?.id == track.id,
-                            isLiked = track.id in likedIds,
-                            onClick = { onPlayTrack(likedTracks, index) },
-                            onToggleLike = { onToggleLike(track) },
-                        )
-                    }
-                }
-            }
-        } else if (activePlaylist != null) {
-            val playlistTracks = activePlaylist.trackIds.mapNotNull { trackCatalog[it] }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = { selectedPlaylistId = null },
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar")
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = activePlaylist.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${playlistTracks.size} faixa(s)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (playlistTracks.isNotEmpty()) {
-                    FilledTonalButton(
-                        onClick = { onPlayTrack(playlistTracks, 0) },
-                        modifier = Modifier.minimumInteractiveComponentSize(),
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Tocar")
-                    }
-                }
-            }
-
-            if (playlistTracks.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Playlist vazia. Adicione faixas pelo player em tela cheia.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(bottom = 148.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    itemsIndexed(playlistTracks, key = { idx, t -> "${idx}_${t.id}" }) { index, track ->
-                        ListItem(
-                            modifier = Modifier
-                                .clickable { onPlayTrack(playlistTracks, index) }
-                                .padding(horizontal = 8.dp),
-                            leadingContent = {
-                                CoverArtImage(
-                                    artworkUri = track.artworkUri,
-                                    accentIndex = track.accentIndex,
-                                    contentDescription = null,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.size(48.dp),
-                                )
-                            },
-                            headlineContent = {
-                                Text(
-                                    text = track.title,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = track.artist,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            trailingContent = {
-                                Row {
-                                    if (index > 0) {
-                                        IconButton(
-                                            onClick = { onMoveInPlaylist(activePlaylist.id, index, index - 1) },
-                                            modifier = Modifier.minimumInteractiveComponentSize(),
-                                        ) {
-                                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "Subir faixa")
-                                        }
-                                    }
-                                    if (index < playlistTracks.lastIndex) {
-                                        IconButton(
-                                            onClick = { onMoveInPlaylist(activePlaylist.id, index, index + 1) },
-                                            modifier = Modifier.minimumInteractiveComponentSize(),
-                                        ) {
-                                            Icon(Icons.Rounded.ArrowDownward, contentDescription = "Descer faixa")
-                                        }
-                                    }
-                                    IconButton(
-                                        onClick = { onRemoveFromPlaylist(activePlaylist.id, track.id) },
-                                        modifier = Modifier.minimumInteractiveComponentSize(),
-                                    ) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remover da playlist")
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-            }
+            likedTracks
         } else {
-            // Lista principal de Playlists
+            activePlaylist!!.trackIds.mapNotNull { trackCatalog[it] }
+        }
+    }
+
+    val totalMinutes = remember(displayedTracks) {
+        (displayedTracks.sumOf { it.durationMs } / 60_000L).coerceAtLeast(if (displayedTracks.isEmpty()) 0L else 1L)
+    }
+    val heroTrack = displayedTracks.firstOrNull()
+    val allLocalReady = displayedTracks.isNotEmpty() && displayedTracks.all { it.source == AudioSource.LOCAL }
+    val isPlayingThisList = isPlaying && currentTrack != null && displayedTracks.any { it.id == currentTrack.id }
+
+    val fabCorner by animateDpAsState(
+        targetValue = if (isPlayingThisList) 27.dp else 20.dp,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 320f),
+        label = "playlistFabCorner",
+    )
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 185.dp),
+    ) {
+        // Barra superior (voltar + seletor/opções)
+        item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = "Playlists",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                FilledTonalButton(
-                    onClick = { showCreateDialog = true },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("playlists_create_button"),
+                IconButton(
+                    onClick = onBackToLibrary,
+                    modifier = Modifier.minimumInteractiveComponentSize(),
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Nova")
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Voltar para Biblioteca",
+                    )
+                }
+
+                Box {
+                    IconButton(
+                        onClick = { showHeaderMenu = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("playlists_more_menu"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreHoriz,
+                            contentDescription = "Opções de playlists",
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showHeaderMenu,
+                        onDismissRequest = { showHeaderMenu = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Nova playlist") },
+                            leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                            onClick = {
+                                showHeaderMenu = false
+                                showCreateDialog = true
+                            },
+                        )
+                        if (!viewingLiked && activePlaylist != null) {
+                            DropdownMenuItem(
+                                text = { Text("Excluir \"${activePlaylist.name}\"") },
+                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
+                                onClick = {
+                                    val toDelete = activePlaylist.id
+                                    showHeaderMenu = false
+                                    activeSelection = "liked"
+                                    onDeletePlaylist(toDelete)
+                                },
+                            )
+                        }
+                    }
                 }
             }
+        }
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        // Chips expressivos para alternar entre Músicas Curtidas e playlists locais
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Card destaque de Músicas Curtidas (estilo .playlist-hero do protótipo)
-                item {
-                    Card(
+                ExpressiveFilterChip(
+                    text = "Curtidas (${likedTracks.size})",
+                    selected = viewingLiked,
+                    onClick = { activeSelection = "liked" },
+                )
+                playlists.forEach { pl ->
+                    ExpressiveFilterChip(
+                        text = pl.name,
+                        selected = !viewingLiked && activePlaylist?.id == pl.id,
+                        onClick = { activeSelection = pl.id },
+                    )
+                }
+                ExpressiveFilterChip(
+                    text = "+ Nova",
+                    selected = false,
+                    onClick = { showCreateDialog = true },
+                    modifier = Modifier.testTag("playlists_create_button"),
+                )
+            }
+        }
+
+        // Spotify Playlist Hero centralizado (172dp capa, 28dp radius, 54dp Play FAB)
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (heroTrack != null) {
+                    CoverArtImage(
+                        artworkUri = heroTrack.artworkUri,
+                        accentIndex = heroTrack.accentIndex,
+                        contentDescription = "Capa de $displayedTitle",
+                        shape = RoundedCornerShape(28.dp),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(26.dp))
-                            .clickable { viewingLiked = true }
-                            .testTag("playlists_liked_card"),
-                        shape = RoundedCornerShape(26.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        ),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier.size(82.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Favorite,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(34.dp),
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Músicas curtidas",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "${likedTracks.size} faixa(s) salvas no aparelho",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                if (likedTracks.isNotEmpty()) {
-                                    Spacer(Modifier.height(10.dp))
-                                    Button(
-                                        onClick = { onPlayTrack(likedTracks, 0) },
-                                        shape = CircleShape,
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                        modifier = Modifier.height(36.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text("Tocar tudo", style = MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (playlists.isEmpty()) {
-                    item {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(20.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    text = "Crie playlists locais para organizar álbuns e faixas sem precisar de conta.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
+                            .size(172.dp)
+                            .shadow(
+                                elevation = 18.dp,
+                                shape = RoundedCornerShape(28.dp),
+                                ambientColor = ambientTintFor(heroTrack.accentIndex),
+                            ),
+                    )
                 } else {
-                    items(playlists, key = { it.id }) { pl ->
-                        val firstTrack = pl.trackIds.firstOrNull()?.let { trackCatalog[it] }
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable { selectedPlaylistId = pl.id },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                CoverArtImage(
-                                    artworkUri = firstTrack?.artworkUri,
-                                    accentIndex = pl.name.hashCode(),
-                                    contentDescription = null,
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.size(56.dp),
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = pl.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${pl.trackIds.size} faixa(s)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { onDeletePlaylist(pl.id) },
-                                    modifier = Modifier.minimumInteractiveComponentSize(),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Excluir playlist ${pl.name}",
-                                    )
-                                }
-                            }
-                        }
+                    Box(
+                        modifier = Modifier
+                            .size(172.dp)
+                            .shadow(18.dp, RoundedCornerShape(28.dp))
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.tertiary,
+                                    ),
+                                ),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(64.dp),
+                        )
                     }
                 }
 
-                item { Spacer(Modifier.height(140.dp)) }
+                Spacer(Modifier.height(14.dp))
+
+                Text(
+                    text = displayedTitle,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                Text(
+                    text = "Criada por $userName • ${displayedTracks.size} faixa(s), $totalMinutes min",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                if (displayedTracks.isNotEmpty()) {
+                                    onPlayTrack(displayedTracks, 0)
+                                }
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DownloadForOffline,
+                                contentDescription = if (allLocalReady) "Disponível offline" else "Reprodução local e streaming",
+                                tint = if (allLocalReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                if (displayedTracks.isNotEmpty()) {
+                                    onPlayTrack(displayedTracks.shuffled(), 0)
+                                }
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shuffle,
+                                contentDescription = "Reproduzir em ordem aleatória",
+                            )
+                        }
+                    }
+
+                    // Play FAB 54dp com borda morfológica (20dp -> círculo)
+                    Surface(
+                        onClick = {
+                            if (displayedTracks.isNotEmpty()) {
+                                onPlayTrack(displayedTracks, 0)
+                            }
+                        },
+                        shape = RoundedCornerShape(fabCorner),
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shadowElevation = 8.dp,
+                        modifier = Modifier
+                            .size(54.dp)
+                            .testTag("playlist_play_fab"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isPlayingThisList) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = "Tocar playlist",
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (displayedTracks.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp, vertical = 28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (viewingLiked) {
+                            "Toque no coração em qualquer faixa para salvar suas músicas favoritas aqui."
+                        } else {
+                            "Esta playlist ainda está vazia. Adicione faixas pelo player em tela cheia."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        } else {
+            itemsIndexed(displayedTracks, key = { idx, t -> "${activeSelection}_${idx}_${t.id}" }) { index, track ->
+                Box {
+                    TrackRow(
+                        track = track,
+                        isCurrentTrack = currentTrack?.id == track.id,
+                        isPlaying = isPlaying && currentTrack?.id == track.id,
+                        isLiked = track.id in likedIds,
+                        onClick = { onPlayTrack(displayedTracks, index) },
+                        onToggleLike = { onToggleLike(track) },
+                        onMoreClick = if (!viewingLiked && activePlaylist != null) {
+                            { trackOptionsTarget = index to track }
+                        } else {
+                            null
+                        },
+                    )
+
+                    if (!viewingLiked && activePlaylist != null && trackOptionsTarget?.first == index) {
+                        DropdownMenu(
+                            expanded = true,
+                            onDismissRequest = { trackOptionsTarget = null },
+                        ) {
+                            if (index > 0) {
+                                DropdownMenuItem(
+                                    text = { Text("Subir na playlist") },
+                                    leadingIcon = { Icon(Icons.Rounded.ArrowUpward, contentDescription = null) },
+                                    onClick = {
+                                        onMoveInPlaylist(activePlaylist.id, index, index - 1)
+                                        trackOptionsTarget = null
+                                    },
+                                )
+                            }
+                            if (index < displayedTracks.lastIndex) {
+                                DropdownMenuItem(
+                                    text = { Text("Descer na playlist") },
+                                    leadingIcon = { Icon(Icons.Rounded.ArrowDownward, contentDescription = null) },
+                                    onClick = {
+                                        onMoveInPlaylist(activePlaylist.id, index, index + 1)
+                                        trackOptionsTarget = null
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Remover da playlist") },
+                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
+                                onClick = {
+                                    onRemoveFromPlaylist(activePlaylist.id, track.id)
+                                    trackOptionsTarget = null
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }

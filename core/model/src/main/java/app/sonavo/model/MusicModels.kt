@@ -32,6 +32,7 @@ data class Track(
     val source: AudioSource = AudioSource.LOCAL,
     val license: LicenseInfo = LicenseInfo(name = "Uso pessoal (local)", downloadAllowed = false),
     val accentIndex: Int = 0,
+    val remoteArtistId: String? = null,
 )
 
 @Serializable
@@ -54,6 +55,39 @@ data class Artist(
     val trackCount: Int,
     val artworkUri: String? = null,
     val accentIndex: Int = 0,
+    val remoteUserId: String? = null,
+    val isVerified: Boolean = false,
+    val followerCount: Int = 0,
+    val coverPhotoUrl: String? = null,
+)
+
+@Serializable
+enum class ExternalLinkCategory {
+    SOCIAL,
+    SHOWS,
+    OFFICIAL,
+}
+
+@Serializable
+data class ExternalArtistLink(
+    val label: String,
+    val url: String,
+    val category: ExternalLinkCategory,
+)
+
+@Serializable
+data class ArtistCreatorDetails(
+    val artistName: String,
+    val remoteUserId: String? = null,
+    val handle: String? = null,
+    val bio: String? = null,
+    val location: String? = null,
+    val isVerified: Boolean = false,
+    val followerCount: Int = 0,
+    val coverPhotoUrl: String? = null,
+    val externalLinks: List<ExternalArtistLink> = emptyList(),
+    val discographyTracks: List<Track> = emptyList(),
+    val isLoading: Boolean = false,
 )
 
 @Serializable

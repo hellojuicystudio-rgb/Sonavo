@@ -135,13 +135,64 @@ fun SectionLabel(
     Text(
         text = text.uppercase(),
         style = MaterialTheme.typography.labelMedium.copy(
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.85.sp,
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
     )
+}
+
+@Composable
+fun ExpressiveFilterChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) 50.dp else 16.dp,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 340f),
+        label = "chipCorner",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        label = "chipContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        label = "chipContent",
+    )
+
+    val chipShape = RoundedCornerShape(cornerRadius)
+    Surface(
+        onClick = onClick,
+        shape = chipShape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = if (selected) 2.dp else 0.dp,
+        modifier = modifier.minimumInteractiveComponentSize(),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+        )
+    }
 }
 
 @Composable
@@ -205,11 +256,12 @@ fun UserAvatarImage(
     avatarUri: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
 ) {
     val context = LocalContext.current
     Box(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
@@ -575,15 +627,22 @@ fun TrackRow(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isCurrentTrack) 24.dp else 20.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
+        label = "trackRowCorner",
+    )
+    val rowShape = RoundedCornerShape(cornerRadius)
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(rowShape)
             .clickable(onClick = onClick)
             .testTag("track_row_${track.id}"),
         color = containerColor,
-        shape = RoundedCornerShape(18.dp),
+        shape = rowShape,
     ) {
         Row(
             modifier = Modifier
@@ -596,7 +655,7 @@ fun TrackRow(
                 accentIndex = track.accentIndex,
                 contentDescription = "Capa de ${track.title}",
                 modifier = Modifier.size(46.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
             )
 
             Spacer(Modifier.width(12.dp))

@@ -13,6 +13,7 @@ import java.io.File
 @Serializable
 data class LocalLibraryState(
     val likedTrackIds: List<String> = emptyList(),
+    val followedArtistIds: List<String> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
     val settings: AppSettings = AppSettings(),
 )

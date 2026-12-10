@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -15,7 +16,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,15 +47,20 @@ import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,12 +68,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,11 +90,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import app.sonavo.designsystem.components.AnimatedEqualizerBars
 import app.sonavo.designsystem.components.CoverArtImage
 import app.sonavo.designsystem.components.LiquidGlassSurface
 import app.sonavo.designsystem.theme.SonavoTheme
-import app.sonavo.feature.coverflow.CoverFlowScreen
 import app.sonavo.feature.downloads.DownloadsScreen
 import app.sonavo.feature.home.HomeScreen
 import app.sonavo.feature.library.LibraryScreen
@@ -94,8 +101,6 @@ import app.sonavo.feature.playlists.PlaylistsScreen
 import app.sonavo.feature.search.SearchScreen
 import app.sonavo.feature.settings.SettingsScreen
 import app.sonavo.model.PlaybackSnapshot
-import app.sonavo.model.ThemePreference
-import app.sonavo.model.Track
 import kotlinx.serialization.Serializable
 
 @Serializable data object HomeRoute
@@ -128,9 +133,11 @@ fun SonavoApp(
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val likedIds by viewModel.likedIds.collectAsStateWithLifecycle()
+    val followedArtistIds by viewModel.followedArtistIds.collectAsStateWithLifecycle()
     val likedTracks by viewModel.likedTracks.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val trackCatalog by viewModel.trackCatalog.collectAsStateWithLifecycle()
+    val artistCreatorDetails by viewModel.artistCreatorDetails.collectAsStateWithLifecycle()
     val playbackSnapshot by viewModel.playbackSnapshot.collectAsStateWithLifecycle()
     val hasAudioPermission by viewModel.hasAudioPermission.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -140,7 +147,10 @@ fun SonavoApp(
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
 
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
-    var isCoverFlowMode by rememberSaveable { mutableStateOf(false) }
+    var isDockHidden by remember { mutableStateOf(false) }
+    var isArtistPageOpen by remember { mutableStateOf(false) }
+    var requestedPlaylistSelectionId by remember { mutableStateOf<String?>(null) }
+    var showCreatePlaylistDialog by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
@@ -164,7 +174,7 @@ fun SonavoApp(
         ),
         TopLevelDestination(
             route = SearchRoute,
-            label = "Busca",
+            label = "Buscar",
             selectedIcon = Icons.Filled.Search,
             unselectedIcon = Icons.Outlined.Search,
             testTag = "nav_search",
@@ -195,7 +205,36 @@ fun SonavoApp(
 
     val useRail = widthSizeClass != WindowWidthSizeClass.Compact
 
+    // Hide Dock on Scroll (fiel ao protótipo pagesViewport scroll listener)
+    var scrollAccumulator by remember { mutableFloatStateOf(0f) }
+    val dockScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val dy = consumed.y
+                if (dy < -1f) {
+                    // Rolando para baixo (dedo subindo)
+                    scrollAccumulator = (scrollAccumulator + (-dy)).coerceAtLeast(0f)
+                    if (scrollAccumulator > 36f) {
+                        isDockHidden = true
+                        scrollAccumulator = 0f
+                    }
+                } else if (dy > 4f || (available.y > 12f && dy == 0f)) {
+                    // Rolando para cima ou no topo
+                    scrollAccumulator = 0f
+                    isDockHidden = false
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
     fun navigateTopLevel(route: Any) {
+        isDockHidden = false
+        scrollAccumulator = 0f
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
@@ -225,12 +264,35 @@ fun SonavoApp(
             label = "bgScale",
         )
 
+        val density = LocalDensity.current
+        val dockVisible = !useRail && isTopLevelRoute && !isDockHidden && !isArtistPageOpen
+        val dockOffsetY by animateFloatAsState(
+            targetValue = if (dockVisible) 0f else with(density) { 108.dp.toPx() },
+            animationSpec = tween(durationMillis = 360),
+            label = "dockOffsetY",
+        )
+        val dockAlpha by animateFloatAsState(
+            targetValue = if (dockVisible) 1f else 0f,
+            animationSpec = tween(durationMillis = 260),
+            label = "dockAlpha",
+        )
+        val dockScale by animateFloatAsState(
+            targetValue = if (dockVisible) 1f else 0.92f,
+            animationSpec = spring(dampingRatio = 0.8f, stiffness = 300f),
+            label = "dockScale",
+        )
+        val miniPlayerBottomMargin by animateDpAsState(
+            targetValue = if (dockVisible) 88.dp else 16.dp,
+            animationSpec = spring(dampingRatio = 0.74f, stiffness = 280f),
+            label = "miniPlayerBottom",
+        )
+
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Conteúdo principal + Rail / Dock flutuante
+                // Conteúdo principal + Rail
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
@@ -271,7 +333,12 @@ fun SonavoApp(
                         }
                     }
 
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .nestedScroll(dockScrollConnection),
+                    ) {
                         NavHost(
                             navController = navController,
                             startDestination = HomeRoute,
@@ -304,6 +371,7 @@ fun SonavoApp(
                                     onPlayAlbum = { album -> viewModel.playAlbum(album, false) },
                                     onToggleLike = viewModel::toggleLike,
                                     onOpenSettings = {
+                                        isDockHidden = false
                                         navController.navigate(SettingsRoute)
                                     },
                                 )
@@ -328,44 +396,54 @@ fun SonavoApp(
 
                             composable<LibraryRoute> {
                                 LibraryScreen(
+                                    userName = settings.userName,
+                                    userAvatarUri = settings.userAvatarUri,
+                                    playlists = playlists,
+                                    likedTracksCount = likedTracks.size,
+                                    trackCatalog = trackCatalog,
                                     albums = albums,
                                     artists = artists,
                                     tracks = libraryTracks,
+                                    followedArtistIds = followedArtistIds,
+                                    artistDetailsMap = artistCreatorDetails,
                                     hasAudioPermission = hasAudioPermission,
-                                    isCoverFlowMode = isCoverFlowMode,
                                     currentTrack = playbackSnapshot.currentTrack,
                                     isPlaying = playbackSnapshot.isPlaying,
                                     likedIds = likedIds,
-                                    onToggleCoverFlowMode = { enabled -> isCoverFlowMode = enabled },
                                     onRequestAudioPermission = onRequestAudioPermission,
                                     onPlayTrack = viewModel::playTrack,
                                     onPlayAlbum = viewModel::playAlbum,
                                     onToggleLike = viewModel::toggleLike,
-                                    coverFlowContent = {
-                                        CoverFlowScreen(
-                                            albums = albums,
-                                            currentTrack = playbackSnapshot.currentTrack,
-                                            isPlaying = playbackSnapshot.isPlaying,
-                                            simpleMode = settings.coverFlowSimpleMode,
-                                            likedIds = likedIds,
-                                            onToggleSimpleMode = viewModel::setCoverFlowSimpleMode,
-                                            onPlayAlbum = viewModel::playAlbum,
-                                            onPlayTrack = viewModel::playTrack,
-                                            onToggleLike = viewModel::toggleLike,
-                                            onNavigateToSearch = { navigateTopLevel(SearchRoute) },
-                                        )
+                                    onToggleFollowArtist = viewModel::toggleFollowArtist,
+                                    onLoadArtistDetails = viewModel::loadArtistDetails,
+                                    onArtistDetailVisibleChange = { open ->
+                                        isArtistPageOpen = open
+                                        if (!open) isDockHidden = false
                                     },
+                                    onOpenLikedPlaylist = {
+                                        requestedPlaylistSelectionId = "liked"
+                                        navigateTopLevel(PlaylistsRoute)
+                                    },
+                                    onOpenPlaylist = { playlistId ->
+                                        requestedPlaylistSelectionId = playlistId
+                                        navigateTopLevel(PlaylistsRoute)
+                                    },
+                                    onCreatePlaylistAction = { showCreatePlaylistDialog = true },
                                 )
                             }
 
                             composable<PlaylistsRoute> {
                                 PlaylistsScreen(
+                                    userName = settings.userName,
                                     playlists = playlists,
                                     likedTracks = likedTracks,
                                     trackCatalog = trackCatalog,
+                                    requestedSelectionId = requestedPlaylistSelectionId,
                                     currentTrack = playbackSnapshot.currentTrack,
                                     isPlaying = playbackSnapshot.isPlaying,
                                     likedIds = likedIds,
+                                    onBackToLibrary = { navigateTopLevel(LibraryRoute) },
+                                    onClearRequestedSelection = { requestedPlaylistSelectionId = null },
                                     onCreatePlaylist = viewModel::createPlaylist,
                                     onDeletePlaylist = viewModel::deletePlaylist,
                                     onRemoveFromPlaylist = viewModel::removeTrackFromPlaylist,
@@ -378,7 +456,7 @@ fun SonavoApp(
                             composable<SettingsRoute> {
                                 SettingsScreen(
                                     settings = settings,
-                                    appVersionName = BuildConfig.VERSION_NAME,
+                                    appVersionName = "0.1.0",
                                     updateStatus = updateStatus,
                                     onBack = { navController.popBackStack() },
                                     onThemeChange = viewModel::setThemePreference,
@@ -386,8 +464,7 @@ fun SonavoApp(
                                     onDynamicColorChange = viewModel::setUseDynamicColor,
                                     onCoverFlowSimpleModeChange = viewModel::setCoverFlowSimpleMode,
                                     onWifiOnlyUpdatesChange = viewModel::setWifiOnlyUpdates,
-                                    onCheckUpdates = { viewModel.checkUpdates(BuildConfig.VERSION_NAME) },
-                                    onDownloadUpdate = viewModel::downloadUpdate,
+                                    onCheckUpdates = { viewModel.checkUpdates("0.1.0") },
                                     onOpenDownloads = { navController.navigate(DownloadsRoute) },
                                 )
                             }
@@ -401,34 +478,46 @@ fun SonavoApp(
                     }
                 }
 
-                // Floating Mini Player + Liquid Blur Dock (Compact) ou Floating Mini Player (Tablet)
-                if (!showNowPlaying) {
-                    Column(
+                // Floating Mini Player (desce suavemente para 16dp quando o dock oculta no scroll)
+                if (!showNowPlaying && playbackSnapshot.currentTrack != null) {
+                    Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(start = 16.dp, end = 16.dp, bottom = miniPlayerBottomMargin),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        if (playbackSnapshot.currentTrack != null) {
-                            LiquidMiniPlayer(
-                                snapshot = playbackSnapshot,
-                                onExpand = { showNowPlaying = true },
-                                onTogglePlayPause = viewModel::togglePlayPause,
-                                modifier = Modifier.widthIn(max = 560.dp),
-                            )
-                        }
+                        LiquidMiniPlayer(
+                            snapshot = playbackSnapshot,
+                            onExpand = { showNowPlaying = true },
+                            onTogglePlayPause = viewModel::togglePlayPause,
+                            modifier = Modifier.widthIn(max = 560.dp),
+                        )
+                    }
+                }
 
-                        if (!useRail && isTopLevelRoute) {
-                            LiquidBottomDock(
-                                destinations = topDestinations,
-                                selectedIndex = selectedTopIndex,
-                                currentTrack = playbackSnapshot.currentTrack,
-                                onSelect = { dest -> navigateTopLevel(dest.route) },
-                            )
-                        }
+                // Bottom Liquid Blur Dock (oculta ao rolar para baixo)
+                if (!showNowPlaying && !useRail && isTopLevelRoute) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .graphicsLayer {
+                                translationY = dockOffsetY
+                                alpha = dockAlpha
+                                scaleX = dockScale
+                                scaleY = dockScale
+                            },
+                    ) {
+                        LiquidBottomDock(
+                            destinations = topDestinations,
+                            selectedIndex = selectedTopIndex,
+                            enabled = dockVisible,
+                            onSelect = { dest -> navigateTopLevel(dest.route) },
+                        )
                     }
                 }
 
@@ -485,6 +574,39 @@ fun SonavoApp(
                 }
             }
         }
+
+        if (showCreatePlaylistDialog) {
+            var newPlaylistName by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { showCreatePlaylistDialog = false },
+                title = { Text("Nova playlist") },
+                text = {
+                    OutlinedTextField(
+                        value = newPlaylistName,
+                        onValueChange = { newPlaylistName = it },
+                        singleLine = true,
+                        label = { Text("Nome da playlist") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        enabled = newPlaylistName.isNotBlank(),
+                        onClick = {
+                            viewModel.createPlaylist(newPlaylistName, "")
+                            showCreatePlaylistDialog = false
+                        },
+                    ) {
+                        Text("Criar")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCreatePlaylistDialog = false }) {
+                        Text("Cancelar")
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -492,27 +614,22 @@ fun SonavoApp(
 private fun LiquidBottomDock(
     destinations: List<TopLevelDestination>,
     selectedIndex: Int,
-    currentTrack: Track?,
+    enabled: Boolean,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LiquidGlassSurface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(30.dp),
         elevation = 14.dp,
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp),
+            .height(66.dp),
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(6.dp),
         ) {
-            GlassArtworkBackdrop(
-                artworkUri = currentTrack?.artworkUri,
-                accentIndex = currentTrack?.accentIndex ?: 0,
-                modifier = Modifier.matchParentSize(),
-            )
             val itemWidth = maxWidth / destinations.size
             val indicatorOffset by animateDpAsState(
                 targetValue = itemWidth * selectedIndex,
@@ -526,7 +643,7 @@ private fun LiquidBottomDock(
                     .offset(x = indicatorOffset)
                     .width(itemWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(MaterialTheme.colorScheme.primaryContainer),
             )
 
@@ -534,7 +651,7 @@ private fun LiquidBottomDock(
                 destinations.forEachIndexed { index, dest ->
                     val active = index == selectedIndex
                     val scale by animateFloatAsState(
-                        targetValue = if (active) 1.04f else 1f,
+                        targetValue = if (active) 1.05f else 1f,
                         animationSpec = spring(dampingRatio = 0.65f, stiffness = 380f),
                         label = "dockItemScale",
                     )
@@ -548,8 +665,9 @@ private fun LiquidBottomDock(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .clickable(
+                                enabled = enabled,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) { onSelect(dest) }
@@ -571,7 +689,7 @@ private fun LiquidBottomDock(
                         Text(
                             text = dest.label,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             color = contentColor,
                             maxLines = 1,
                         )
@@ -590,61 +708,67 @@ private fun LiquidMiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val track = snapshot.currentTrack ?: return
+
     LiquidGlassSurface(
         shape = RoundedCornerShape(24.dp),
         elevation = 12.dp,
-        modifier = modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onExpand).testTag("mini_player"),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onExpand)
+            .testTag("mini_player"),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            GlassArtworkBackdrop(track.artworkUri, track.accentIndex, Modifier.matchParentSize())
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoverArtImage(
+                artworkUri = track.artworkUri,
+                accentIndex = track.accentIndex,
+                contentDescription = "Capa de ${track.title}",
+                shape = RoundedCornerShape(15.dp),
+                modifier = Modifier.size(46.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = track.artist,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                onClick = onTogglePlayPause,
+                shape = RoundedCornerShape(15.dp),
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .size(42.dp)
+                    .testTag("mini_player_play_pause"),
             ) {
-                CoverArtImage(track.artworkUri, track.accentIndex, "Capa de ${track.title}",
-                    shape = RoundedCornerShape(14.dp), modifier = Modifier.size(48.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                AnimatedEqualizerBars(isPlaying = snapshot.isPlaying, tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 6.dp))
-                Surface(onClick = onTogglePlayPause, shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(42.dp).testTag("mini_player_play_pause")) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(imageVector = if (snapshot.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (snapshot.isPlaying) "Pausar" else "Tocar")
-                    }
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (snapshot.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (snapshot.isPlaying) "Pausar" else "Tocar",
+                    )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GlassArtworkBackdrop(
-    artworkUri: String?,
-    accentIndex: Int,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier = modifier) {
-        val blurLayer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Modifier.fillMaxSize().blur(34.dp, BlurredEdgeTreatment.Unbounded).alpha(0.62f)
-        } else Modifier.fillMaxSize().alpha(0.18f)
-        CoverArtImage(artworkUri, accentIndex, null,
-            shape = RoundedCornerShape(24.dp), modifier = blurLayer)
-        Box(modifier = Modifier.fillMaxSize().background(
-            androidx.compose.ui.graphics.Brush.linearGradient(
-                colors = listOf(
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.30f),
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.66f),
-                ),
-            ),
-        ))
     }
 }

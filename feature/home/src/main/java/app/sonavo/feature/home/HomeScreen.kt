@@ -3,10 +3,13 @@ package app.sonavo.feature.home
 import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,12 +64,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.sonavo.designsystem.components.CoverArtImage
+import app.sonavo.designsystem.components.ExpressiveFilterChip
 import app.sonavo.designsystem.components.SectionHeader
 import app.sonavo.designsystem.components.SectionLabel
 import app.sonavo.designsystem.components.TrackRow
@@ -75,11 +84,18 @@ import app.sonavo.model.Track
 private data class HeroSlide(
     val title: String,
     val subtitle: String,
-    val badge: String,
     val artworkUri: String?,
     val accentIndex: Int,
     val album: Album? = null,
     val track: Track? = null,
+)
+
+private data class QuickShortcut(
+    val id: String,
+    val title: String,
+    val artworkUri: String?,
+    val accentIndex: Int,
+    val onClick: () -> Unit,
 )
 
 @Composable
@@ -106,74 +122,148 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     var showProfileDialog by remember { mutableStateOf(false) }
+    var selectedFilter by remember { mutableIntStateOf(0) } // 0=Tudo, 1=Músicas, 2=Álbuns
 
-    val slides = if (featuredAlbums.isNotEmpty()) {
-        featuredAlbums.take(6).mapIndexed { index, album ->
-            HeroSlide(
-                title = album.title,
-                subtitle = album.artist,
-                badge = when (index) {
-                    0 -> "Em alta"
-                    1 -> "Novo Álbum"
-                    2 -> "Seleção"
-                    else -> album.source.label
-                },
-                artworkUri = album.artworkUri,
-                accentIndex = album.accentIndex,
-                album = album,
-            )
+    val allCombinedTracks = remember(localTracks, trendingTracks) {
+        (localTracks + trendingTracks).distinctBy { it.id }
+    }
+
+    val slides = remember(selectedFilter, featuredAlbums, allCombinedTracks, trendingTracks) {
+        when (selectedFilter) {
+            1 -> allCombinedTracks.take(8).map { track ->
+                HeroSlide(
+                    title = track.title,
+                    subtitle = track.artist,
+                    artworkUri = track.artworkUri,
+                    accentIndex = track.accentIndex,
+                    track = track,
+                )
+            }
+            else -> if (featuredAlbums.isNotEmpty()) {
+                featuredAlbums.take(8).map { album ->
+                    HeroSlide(
+                        title = album.title,
+                        subtitle = album.artist,
+                        artworkUri = album.artworkUri,
+                        accentIndex = album.accentIndex,
+                        album = album,
+                    )
+                }
+            } else {
+                trendingTracks.take(8).map { track ->
+                    HeroSlide(
+                        title = track.title,
+                        subtitle = track.artist,
+                        artworkUri = track.artworkUri,
+                        accentIndex = track.accentIndex,
+                        track = track,
+                    )
+                }
+            }
         }
-    } else {
-        trendingTracks.take(6).mapIndexed { index, track ->
-            HeroSlide(
-                title = track.title,
-                subtitle = track.artist,
-                badge = if (index == 0) "Em alta" else track.source.label,
-                artworkUri = track.artworkUri,
-                accentIndex = track.accentIndex,
-                track = track,
-            )
+    }
+
+    val quickShortcuts = remember(selectedFilter, allCombinedTracks, featuredAlbums) {
+        if (selectedFilter == 2 && featuredAlbums.isNotEmpty()) {
+            featuredAlbums.take(4).map { album ->
+                QuickShortcut(
+                    id = "qs_alb_${album.id}",
+                    title = album.title,
+                    artworkUri = album.artworkUri,
+                    accentIndex = album.accentIndex,
+                    onClick = { onPlayAlbum(album) },
+                )
+            }
+        } else {
+            allCombinedTracks.take(4).mapIndexed { index, track ->
+                QuickShortcut(
+                    id = "qs_trk_${track.id}",
+                    title = track.title,
+                    artworkUri = track.artworkUri,
+                    accentIndex = track.accentIndex,
+                    onClick = { onPlayTrack(allCombinedTracks, index) },
+                )
+            }
+        }
+    }
+
+    val madeForYouItems = remember(featuredAlbums, allCombinedTracks) {
+        if (featuredAlbums.isNotEmpty()) {
+            featuredAlbums.take(6).mapIndexed { idx, album ->
+                HeroSlide(
+                    title = "Daily Mix ${idx + 1}",
+                    subtitle = album.artist,
+                    artworkUri = album.artworkUri,
+                    accentIndex = album.accentIndex,
+                    album = album,
+                )
+            }
+        } else {
+            allCombinedTracks.take(6).mapIndexed { idx, track ->
+                HeroSlide(
+                    title = "Daily Mix ${idx + 1}",
+                    subtitle = track.artist,
+                    artworkUri = track.artworkUri,
+                    accentIndex = track.accentIndex,
+                    track = track,
+                )
+            }
         }
     }
 
     val pagerState = rememberPagerState(pageCount = { slides.size.coerceAtLeast(1) })
-    val activeSlide = slides.getOrNull(pagerState.currentPage)
+    val activePageIndex = pagerState.currentPage.coerceIn(0, (slides.size - 1).coerceAtLeast(0))
+    val activeSlide = slides.getOrNull(activePageIndex)
+
     val proceduralTint by animateColorAsState(
         targetValue = ambientTintFor(activeSlide?.accentIndex ?: 0),
-        animationSpec = tween(500),
+        animationSpec = tween(550),
         label = "proceduralTint",
     )
-
-    val combinedRecent = (localTracks + trendingTracks).distinctBy { it.id }
+    val orbShiftX by animateFloatAsState(
+        targetValue = (activePageIndex - 1.5f) * 42f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 120f),
+        label = "orbShiftX",
+    )
+    val orbShiftY by animateFloatAsState(
+        targetValue = if (activePageIndex % 2 == 0) -22f else 22f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 120f),
+        label = "orbShiftY",
+    )
+    val orbScale by animateFloatAsState(
+        targetValue = if (activePageIndex % 2 == 0) 1.0f else 1.12f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 120f),
+        label = "orbScale",
+    )
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 185.dp),
     ) {
-        // Zona Hero com Procedural Blur Backdrop fundido à página
+        // Zona Hero com Procedural Blur + Dual Orbs fundido à superfície
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp),
+                    .padding(bottom = 6.dp),
             ) {
-                // Procedural Blur Backdrop atrás do cabeçalho + carrossel
+                // Procedural Blur Backdrop + Orbs atrás do cabeçalho, grid rápido e destaques
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .offset(y = (-24).dp),
+                        .offset(y = (-28).dp),
                 ) {
                     if (activeSlide != null) {
                         Crossfade(
                             targetState = activeSlide.artworkUri ?: activeSlide.accentIndex.toString(),
-                            animationSpec = tween(600),
+                            animationSpec = tween(650),
                             label = "heroBlurCrossfade",
                         ) { _ ->
                             val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                                 Modifier
                                     .fillMaxSize()
                                     .blur(56.dp, BlurredEdgeTreatment.Unbounded)
-                                    .alpha(0.45f)
+                                    .alpha(0.56f)
                             } else {
                                 Modifier
                                     .fillMaxSize()
@@ -189,6 +279,49 @@ fun HomeScreen(
                         }
                     }
 
+                    // Dual Procedural Orbs (orb-1: primary, orb-2: tertiary)
+                    val primaryOrb = MaterialTheme.colorScheme.primary
+                    val tertiaryOrb = MaterialTheme.colorScheme.tertiary
+                    Box(
+                        modifier = Modifier
+                            .size(260.dp)
+                            .offset(x = (-50).dp, y = (-30).dp)
+                            .graphicsLayer {
+                                translationX = orbShiftX
+                                translationY = orbShiftY
+                                scaleX = orbScale
+                                scaleY = orbScale
+                            }
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        primaryOrb.copy(alpha = 0.34f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(260.dp)
+                            .align(Alignment.TopEnd)
+                            .offset(x = 60.dp, y = 40.dp)
+                            .graphicsLayer {
+                                translationX = -orbShiftX
+                                translationY = -orbShiftY
+                                scaleX = 1.18f - (orbScale - 1f)
+                                scaleY = 1.18f - (orbScale - 1f)
+                            }
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        tertiaryOrb.copy(alpha = 0.32f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            ),
+                    )
+
                     // Gradiente de fusão suave para a superfície da página
                     Box(
                         modifier = Modifier
@@ -196,8 +329,8 @@ fun HomeScreen(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        proceduralTint.copy(alpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.08f else 0.28f),
-                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                                        proceduralTint.copy(alpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.06f else 0.22f),
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
                                         MaterialTheme.colorScheme.surface,
                                     ),
                                 ),
@@ -208,7 +341,7 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
+                        .padding(top = 14.dp),
                 ) {
                     // Header limpo: Foto do usuário + Nome e ícone de Configurações
                     Row(
@@ -223,27 +356,30 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(CircleShape)
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable { showProfileDialog = true }
                                 .padding(vertical = 4.dp)
                                 .testTag("home_user_profile"),
                         ) {
                             Surface(
-                                shape = CircleShape,
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(44.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                                shadowElevation = 3.dp,
+                                modifier = Modifier.size(38.dp),
                             ) {
                                 UserAvatarImage(
                                     avatarUri = userAvatarUri,
                                     contentDescription = "Foto de perfil de $userName",
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
                             Text(
                                 text = userName,
                                 style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 25.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.5).sp,
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
@@ -264,7 +400,89 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
+
+                    // M3 Expressive Filter Chips (Tudo / Músicas / Álbuns)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf("Tudo", "Músicas", "Álbuns").forEachIndexed { idx, label ->
+                            ExpressiveFilterChip(
+                                text = label,
+                                selected = selectedFilter == idx,
+                                onClick = { selectedFilter = idx },
+                            )
+                        }
+                    }
+
+                    // 2x2 Quick Shortcuts Grid
+                    if (quickShortcuts.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp),
+                        ) {
+                            quickShortcuts.chunked(2).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                ) {
+                                    rowItems.forEach { shortcut ->
+                                        Surface(
+                                            onClick = shortcut.onClick,
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            border = BorderStroke(
+                                                width = 1.dp,
+                                                color = Color.White.copy(alpha = 0.08f),
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(52.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(end = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
+                                                CoverArtImage(
+                                                    artworkUri = shortcut.artworkUri,
+                                                    accentIndex = shortcut.accentIndex,
+                                                    contentDescription = shortcut.title,
+                                                    shape = RoundedCornerShape(0.dp),
+                                                    modifier = Modifier.size(52.dp),
+                                                )
+                                                Text(
+                                                    text = shortcut.title,
+                                                    style = MaterialTheme.typography.labelLarge.copy(
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        lineHeight = 15.sp,
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (rowItems.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
 
                     SectionLabel(
                         text = "Destaques",
@@ -276,7 +494,7 @@ fun HomeScreen(
                     if (slides.isEmpty()) {
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            shape = RoundedCornerShape(28.dp),
+                            shape = RoundedCornerShape(26.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp)
@@ -303,10 +521,11 @@ fun HomeScreen(
                             }
                         }
                     } else {
+                        // Ranked Portrait Carousel (154dp x 214dp)
                         HorizontalPager(
                             state = pagerState,
-                            pageSize = PageSize.Fixed(298.dp),
-                            pageSpacing = 14.dp,
+                            pageSize = PageSize.Fixed(154.dp),
+                            pageSpacing = 12.dp,
                             contentPadding = PaddingValues(horizontal = 20.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -315,14 +534,14 @@ fun HomeScreen(
                             val slide = slides[page]
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(220.dp)
+                                    .width(154.dp)
+                                    .height(214.dp)
                                     .shadow(
                                         elevation = 14.dp,
-                                        shape = RoundedCornerShape(28.dp),
+                                        shape = RoundedCornerShape(26.dp),
                                         ambientColor = ambientTintFor(slide.accentIndex),
                                     )
-                                    .clip(RoundedCornerShape(28.dp))
+                                    .clip(RoundedCornerShape(26.dp))
                                     .clickable {
                                         when {
                                             slide.album != null -> onPlayAlbum(slide.album)
@@ -334,7 +553,7 @@ fun HomeScreen(
                                     artworkUri = slide.artworkUri,
                                     accentIndex = slide.accentIndex,
                                     contentDescription = slide.title,
-                                    shape = RoundedCornerShape(28.dp),
+                                    shape = RoundedCornerShape(26.dp),
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
@@ -343,53 +562,114 @@ fun HomeScreen(
                                         .fillMaxSize()
                                         .background(
                                             Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color.Transparent,
-                                                    Color.Black.copy(alpha = 0.14f),
-                                                    Color.Black.copy(alpha = 0.76f),
+                                                colorStops = arrayOf(
+                                                    0.0f to Color.Black.copy(alpha = 0.28f),
+                                                    0.35f to Color.Transparent,
+                                                    0.74f to Color.Black.copy(alpha = 0.56f),
+                                                    1.0f to Color.Black.copy(alpha = 0.88f),
                                                 ),
                                             ),
                                         )
-                                        .padding(18.dp),
+                                        .padding(horizontal = 12.dp, vertical = 14.dp),
                                 ) {
+                                    // Top-left large rank number
+                                    Text(
+                                        text = "${page + 1}",
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-1).sp,
+                                        color = Color.White.copy(alpha = 0.94f),
+                                        modifier = Modifier.align(Alignment.TopStart),
+                                    )
+
+                                    // Bottom-center title & artist
                                     Column(
-                                        modifier = Modifier.align(Alignment.BottomStart),
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
-                                        Surface(
-                                            color = Color.White.copy(alpha = 0.22f),
-                                            shape = CircleShape,
-                                        ) {
-                                            Text(
-                                                text = slide.badge.uppercase(),
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    letterSpacing = 0.6.sp,
-                                                ),
-                                                color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            )
-                                        }
-                                        Spacer(Modifier.height(6.dp))
                                         Text(
                                             text = slide.title,
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontSize = 20.sp,
-                                                fontWeight = FontWeight.Bold,
-                                            ),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = (-0.2).sp,
                                             color = Color.White,
+                                            textAlign = TextAlign.Center,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = slide.subtitle,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                                            color = Color.White.copy(alpha = 0.85f),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color.White.copy(alpha = 0.82f),
+                                            textAlign = TextAlign.Center,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Shelf horizontal: Feito para {userName}
+        if (madeForYouItems.isNotEmpty() && selectedFilter != 1) {
+            item {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SectionLabel(
+                        text = "Feito para $userName",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        itemsIndexed(madeForYouItems) { _, item ->
+                            Column(
+                                modifier = Modifier
+                                    .width(132.dp)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .clickable {
+                                        when {
+                                            item.album != null -> onPlayAlbum(item.album)
+                                            item.track != null -> onPlayTrack(listOf(item.track), 0)
+                                        }
+                                    },
+                            ) {
+                                CoverArtImage(
+                                    artworkUri = item.artworkUri,
+                                    accentIndex = item.accentIndex,
+                                    contentDescription = item.title,
+                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier
+                                        .size(132.dp)
+                                        .shadow(
+                                            elevation = 8.dp,
+                                            shape = RoundedCornerShape(24.dp),
+                                            ambientColor = ambientTintFor(item.accentIndex),
+                                        ),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = item.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = item.subtitle,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
@@ -437,17 +717,17 @@ fun HomeScreen(
             }
         }
 
-        // Tocadas recentemente / Faixas em alta
+        // Tocadas recentemente
         item {
             SectionHeader(
                 title = "Tocadas recentemente",
                 actionLabel = if (!isAudiusLoading) "Atualizar" else null,
                 onActionClick = onRetryAudius,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             )
         }
 
-        if (isAudiusLoading && combinedRecent.isEmpty()) {
+        if (isAudiusLoading && allCombinedTracks.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier
@@ -459,13 +739,13 @@ fun HomeScreen(
                 }
             }
         } else {
-            itemsIndexed(combinedRecent.take(12), key = { _, t -> "home_trk_${t.id}" }) { index, track ->
+            itemsIndexed(allCombinedTracks.take(14), key = { _, t -> "home_trk_${t.id}" }) { index, track ->
                 TrackRow(
                     track = track,
                     isCurrentTrack = currentTrack?.id == track.id,
                     isPlaying = isPlaying && currentTrack?.id == track.id,
                     isLiked = track.id in likedIds,
-                    onClick = { onPlayTrack(combinedRecent, index) },
+                    onClick = { onPlayTrack(allCombinedTracks, index) },
                     onToggleLike = { onToggleLike(track) },
                 )
             }

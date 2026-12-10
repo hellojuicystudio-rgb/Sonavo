@@ -62,6 +62,10 @@ fun lightSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFFE8DEF8),
         onSecondaryContainer = Color(0xFF1D192B),
+        tertiary = Color(0xFF7D5260),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFFFD8E4),
+        onTertiaryContainer = Color(0xFF31111D),
         background = Color(0xFFFEF7FF),
         onBackground = Color(0xFF1D1B20),
         surface = Color(0xFFFEF7FF),
@@ -72,6 +76,7 @@ fun lightSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         surfaceContainerHigh = Color(0xFFECE6F0),
         surfaceContainerHighest = Color(0xFFE6E0E9),
         onSurfaceVariant = Color(0xFF49454F),
+        outline = Color(0xFF79747E),
         outlineVariant = Color(0xFFCAC4D0),
     )
     ColorPalettePreset.TERRACOTTA -> lightColorScheme(
@@ -83,6 +88,10 @@ fun lightSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFFF4DDDC),
         onSecondaryContainer = Color(0xFF2C1516),
+        tertiary = Color(0xFF775652),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFFFDAD5),
+        onTertiaryContainer = Color(0xFF2C1512),
         background = Color(0xFFFFF8F7),
         onBackground = Color(0xFF22191A),
         surface = Color(0xFFFFF8F7),
@@ -93,6 +102,7 @@ fun lightSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         surfaceContainerHigh = Color(0xFFF6E4E3),
         surfaceContainerHighest = Color(0xFFF0DEDE),
         onSurfaceVariant = Color(0xFF524343),
+        outline = Color(0xFF857373),
         outlineVariant = Color(0xFFD7C1C1),
     )
     ColorPalettePreset.OCEAN -> lightColorScheme(
@@ -104,6 +114,10 @@ fun lightSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFFD3E5F5),
         onSecondaryContainer = Color(0xFF0C1D29),
+        tertiary = Color(0xFF4F5C92),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFDCE1FF),
+        onTertiaryContainer = Color(0xFF06164B),
         background = Color(0xFFF7F9FF),
         onBackground = Color(0xFF181C20),
         surface = Color(0xFFF7F9FF),
@@ -114,6 +128,7 @@ fun lightSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         surfaceContainerHigh = Color(0xFFE5E8EE),
         surfaceContainerHighest = Color(0xFFDFE3E9),
         onSurfaceVariant = Color(0xFF41474D),
+        outline = Color(0xFF71787E),
         outlineVariant = Color(0xFFC1C7CE),
     )
 }
@@ -124,13 +139,13 @@ fun darkSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         onPrimary = Color(0xFF103800),
         primaryContainer = Color(0xFF205107),
         onPrimaryContainer = Color(0xFFB8F397),
-        secondary = Color(0xFFBACBA9),
+        secondary = Color(0xFFBCCBB0),
         onSecondary = Color(0xFF273420),
         secondaryContainer = Color(0xFF3B4B32),
         onSecondaryContainer = Color(0xFFD9E7CB),
-        tertiary = Color(0xFFA0CFD0),
+        tertiary = Color(0xFFA0CFCF),
         onTertiary = Color(0xFF003737),
-        tertiaryContainer = Color(0xFF1E4E4E),
+        tertiaryContainer = Color(0xFF1E4D4D),
         onTertiaryContainer = Color(0xFFBBEBEB),
         background = DarkSurface,
         onBackground = DarkOnSurface,
@@ -143,7 +158,7 @@ fun darkSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         surfaceContainer = DarkSurfaceContainer,
         surfaceContainerHigh = DarkSurfaceContainerHigh,
         surfaceContainerHighest = DarkSurfaceContainerHighest,
-        outline = Color(0xFF8D9287),
+        outline = Color(0xFF8D9386),
         outlineVariant = DarkOutlineVariant,
     )
     ColorPalettePreset.LAVENDER -> darkColorScheme(
@@ -155,6 +170,10 @@ fun darkSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         onSecondary = Color(0xFF332D41),
         secondaryContainer = Color(0xFF4A4458),
         onSecondaryContainer = Color(0xFFE8DEF8),
+        tertiary = Color(0xFFEFB8C8),
+        onTertiary = Color(0xFF492532),
+        tertiaryContainer = Color(0xFF633B48),
+        onTertiaryContainer = Color(0xFFFFD8E4),
         background = Color(0xFF141218),
         onBackground = Color(0xFFE6E0E9),
         surface = Color(0xFF141218),
@@ -165,6 +184,7 @@ fun darkSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         surfaceContainerHigh = Color(0xFF2B2930),
         surfaceContainerHighest = Color(0xFF36343B),
         onSurfaceVariant = Color(0xFFCAC4D0),
+        outline = Color(0xFF938F99),
         outlineVariant = Color(0xFF49454F),
     )
     ColorPalettePreset.TERRACOTTA -> darkColorScheme(
@@ -176,6 +196,10 @@ fun darkSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         onSecondary = Color(0xFF442929),
         secondaryContainer = Color(0xFF5D3F40),
         onSecondaryContainer = Color(0xFFF4DDDC),
+        tertiary = Color(0xFFE7BDB7),
+        onTertiary = Color(0xFF442926),
+        tertiaryContainer = Color(0xFF5D3F3B),
+        onTertiaryContainer = Color(0xFFFFDAD5),
         background = Color(0xFF1A1112),
         onBackground = Color(0xFFF0DEDF),
         surface = Color(0xFF1A1112),
@@ -186,6 +210,7 @@ fun darkSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         surfaceContainerHigh = Color(0xFF322728),
         surfaceContainerHighest = Color(0xFF3D3233),
         onSurfaceVariant = Color(0xFFD7C1C1),
+        outline = Color(0xFF9F8C8C),
         outlineVariant = Color(0xFF524343),
     )
     ColorPalettePreset.OCEAN -> darkColorScheme(
@@ -197,6 +222,10 @@ fun darkSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         onSecondary = Color(0xFF22323F),
         secondaryContainer = Color(0xFF384956),
         onSecondaryContainer = Color(0xFFD3E5F5),
+        tertiary = Color(0xFFB8C4FF),
+        onTertiary = Color(0xFF1F2C61),
+        tertiaryContainer = Color(0xFF374379),
+        onTertiaryContainer = Color(0xFFDCE1FF),
         background = Color(0xFF101418),
         onBackground = Color(0xFFE0E2E8),
         surface = Color(0xFF101418),
@@ -207,6 +236,7 @@ fun darkSchemeFor(preset: ColorPalettePreset): ColorScheme = when (preset) {
         surfaceContainerHigh = Color(0xFF272A2F),
         surfaceContainerHighest = Color(0xFF31353A),
         onSurfaceVariant = Color(0xFFC1C7CE),
+        outline = Color(0xFF8B9198),
         outlineVariant = Color(0xFF41474D),
     )
 }
