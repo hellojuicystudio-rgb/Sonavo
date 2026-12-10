@@ -668,7 +668,7 @@ private fun LiquidTransformPlayer(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = horizontalInset)
+                .padding(horizontal = horizontalInset.coerceAtLeast(0.dp))
                 .height(playerHeight)
                 .offset(y = -bottomInset)
                 .shadow(elevation, shape, clip = false)
