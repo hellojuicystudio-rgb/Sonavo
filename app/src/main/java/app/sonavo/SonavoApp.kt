@@ -727,6 +727,7 @@ private fun LiquidBottomDock(
             .then(
                 if (blurEnabled) {
                     Modifier.hazeEffect(state = hazeState) {
+                        backgroundColor = MaterialTheme.colorScheme.surface
                         blurRadius = 24.dp
                         tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f)))
                         noiseFactor = 0f
@@ -868,6 +869,7 @@ private fun LiquidMiniPlayer(
             .height(68.dp)
             .clip(RoundedCornerShape(24.dp))
             .hazeEffect(state = hazeState) {
+                    backgroundColor = MaterialTheme.colorScheme.surface
                     blurRadius = 14.dp
                     tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f)))
                     noiseFactor = 0f
