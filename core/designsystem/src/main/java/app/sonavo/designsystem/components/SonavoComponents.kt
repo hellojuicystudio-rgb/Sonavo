@@ -106,6 +106,7 @@ fun LiquidGlassSurface(
     content: @Composable () -> Unit,
 ) {
     val isDark = LocalIsDarkTheme.current
+    // Keep the surface translucent so artwork-backed frosted layers remain visible.
     val glassBg = if (isDark) {
         MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.68f)
     } else {
