@@ -68,6 +68,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import android.os.Build
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -138,21 +143,14 @@ fun NowPlayingScreen(
         label = "playCorner",
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        ambientColor.copy(alpha = 0.16f),
-                        MaterialTheme.colorScheme.surface,
-                        MaterialTheme.colorScheme.surface,
-                    ),
-                ),
-            )
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        NowPlayingBackdrop(track = track, ambientColor = ambientColor)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -479,6 +477,7 @@ fun NowPlayingScreen(
             }
         }
     }
+    }
 
     if (showQueueSheet) {
         ModalBottomSheet(onDismissRequest = { showQueueSheet = false }) {
@@ -649,5 +648,52 @@ fun NowPlayingScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Fundo do player: a própria capa, ampliada e desfocada (API 31+), coberta por um véu
+ * da cor da superfície para manter o contraste. Abaixo do Android 12 cai para o degradê ambiente.
+ */
+@Composable
+private fun NowPlayingBackdrop(
+    track: Track,
+    ambientColor: Color,
+) {
+    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val surface = MaterialTheme.colorScheme.surface
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(surface),
+    ) {
+        if (canBlur) {
+            CoverArtImage(
+                artworkUri = track.artworkUri,
+                accentIndex = track.accentIndex,
+                contentDescription = null,
+                shape = RectangleShape,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.35f
+                        scaleY = 1.35f
+                    }
+                    .blur(72.dp, BlurredEdgeTreatment.Unbounded),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            ambientColor.copy(alpha = 0.18f),
+                            surface.copy(alpha = if (canBlur) 0.74f else 1f),
+                            surface.copy(alpha = if (canBlur) 0.90f else 1f),
+                        ),
+                    ),
+                ),
+        )
     }
 }

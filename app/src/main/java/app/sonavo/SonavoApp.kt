@@ -97,6 +97,7 @@ import app.sonavo.designsystem.components.AnimatedEqualizerBars
 import app.sonavo.designsystem.components.CoverArtImage
 import app.sonavo.designsystem.components.LiquidGlassSurface
 import app.sonavo.designsystem.components.ambientTintFor
+import app.sonavo.designsystem.theme.SonavoMotion
 import app.sonavo.designsystem.theme.SonavoTheme
 import app.sonavo.feature.downloads.DownloadsScreen
 import app.sonavo.feature.home.HomeScreen
@@ -622,27 +623,27 @@ private fun LiquidTransformPlayer(
         }
         val playerHeight by animateDpAsState(
             targetValue = if (expanded) maxHeight else 68.dp,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
+            animationSpec = SonavoMotion.spatialSlow(),
             label = "liquidPlayerHeight",
         )
         val horizontalInset by animateDpAsState(
             targetValue = if (expanded) 0.dp else 16.dp,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
+            animationSpec = SonavoMotion.spatialSlow(),
             label = "liquidPlayerInset",
         )
         val bottomInset by animateDpAsState(
             targetValue = if (expanded) 0.dp else collapsedBottomMargin + navigationBarInset,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
+            animationSpec = SonavoMotion.spatialSlow(),
             label = "liquidPlayerBottom",
         )
         val cornerRadius by animateDpAsState(
             targetValue = if (expanded) 0.dp else 24.dp,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 300f),
+            animationSpec = SonavoMotion.spatialSlow(),
             label = "liquidPlayerCorner",
         )
         val elevation by animateDpAsState(
             targetValue = if (expanded) 0.dp else 12.dp,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 300f),
+            animationSpec = SonavoMotion.spatialSlow(),
             label = "liquidPlayerElevation",
         )
         val containerColor by animateColorAsState(
@@ -726,69 +727,75 @@ private fun LiquidBottomDock(
                 accentIndex = currentTrack?.accentIndex ?: 0,
                 modifier = Modifier.matchParentSize(),
             )
-            val itemWidth = maxWidth / destinations.size
-            val indicatorOffset by animateDpAsState(
-                targetValue = itemWidth * selectedIndex,
-                animationSpec = spring(dampingRatio = 0.70f, stiffness = 360f),
-                label = "dockIndicatorOffset",
-            )
-
-            // Pill indicador deslizante do protótipo (.dock-indicator)
-            Box(
-                modifier = Modifier
-                    .offset(x = indicatorOffset)
-                    .width(itemWidth)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-            )
-
-            Row(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 destinations.forEachIndexed { index, dest ->
                     val active = index == selectedIndex
-                    val scale by animateFloatAsState(
-                        targetValue = if (active) 1.05f else 1f,
-                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 380f),
-                        label = "dockItemScale",
+                    // Expressive: o item ativo se expande e mostra o rótulo; os demais ficam só com ícone.
+                    val itemWeight by animateFloatAsState(
+                        targetValue = if (active) 2.1f else 1f,
+                        animationSpec = SonavoMotion.spatial(),
+                        label = "dockItemWeight",
                     )
-                    val contentColor = if (active) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    val pillColor by animateColorAsState(
+                        targetValue = if (active) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            Color.Transparent
+                        },
+                        animationSpec = SonavoMotion.effects(),
+                        label = "dockPillColor",
+                    )
+                    val contentColor by animateColorAsState(
+                        targetValue = if (active) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = SonavoMotion.effects(),
+                        label = "dockContentColor",
+                    )
 
-                    Column(
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(itemWeight)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(24.dp))
+                            .background(pillColor)
                             .clickable(
                                 enabled = enabled,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) { onSelect(dest) }
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                            }
                             .testTag(dest.testTag),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
                     ) {
                         Icon(
                             imageVector = if (active) dest.selectedIcon else dest.unselectedIcon,
                             contentDescription = dest.label,
                             tint = contentColor,
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier.size(24.dp),
                         )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = dest.label,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = contentColor,
-                            maxLines = 1,
-                        )
+                        AnimatedVisibility(
+                            visible = active,
+                            enter = fadeIn(animationSpec = tween(180, delayMillis = 60)) +
+                                androidx.compose.animation.expandHorizontally(animationSpec = SonavoMotion.spatial()),
+                            exit = fadeOut(animationSpec = tween(90)) +
+                                androidx.compose.animation.shrinkHorizontally(animationSpec = SonavoMotion.spatial()),
+                        ) {
+                            Text(
+                                text = dest.label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = contentColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -864,9 +871,14 @@ private fun LiquidMiniPlayer(
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 6.dp),
                 )
+                val playCorner by animateDpAsState(
+                    targetValue = if (snapshot.isPlaying) 21.dp else 15.dp,
+                    animationSpec = SonavoMotion.spatial(),
+                    label = "miniPlayCorner",
+                )
                 Surface(
                     onClick = onTogglePlayPause,
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(playCorner),
                     color = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
@@ -880,6 +892,27 @@ private fun LiquidMiniPlayer(
                         )
                     }
                 }
+            }
+            val progress = if (snapshot.durationMs > 0L) {
+                (snapshot.positionMs.toFloat() / snapshot.durationMs.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, bottom = 4.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.primary),
+                )
             }
         }
     }

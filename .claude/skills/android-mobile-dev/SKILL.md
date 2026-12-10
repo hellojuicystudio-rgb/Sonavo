@@ -12,7 +12,7 @@ description: "Use ao escrever ou alterar código do app Android Sonavo (Kotlin, 
 ## Regras
 - Kotlin idiomático, coroutines e Flow. Sem `GlobalScope`.
 - Compose: telas sem estado próprio de negócio; estado vem do ViewModel (`StateFlow` + `collectAsStateWithLifecycle`).
-- Material 3 padrão e minimalista. Cores e tipografia vêm do `core:designsystem`, nunca valores fixos nas telas.
+- Material 3 Expressive (ver `docs/DESIGN.md`). Cores, tipografia e movimento (`SonavoMotion`) vêm do `core:designsystem`, nunca valores fixos nas telas.
 - Player: toda reprodução passa pelo `MediaSessionService` de `core:player`. Tratar audio focus, notificação e Bluetooth ali, nunca na UI.
 - Dados: só por repositórios de `core:data`. Telas não acessam Room nem rede.
 - Cover Flow: `HorizontalPager` + `graphicsLayer`, sem OpenGL; pausar animações em segundo plano e oferecer o modo simples.
