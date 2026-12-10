@@ -7,14 +7,14 @@ Versão de teste 0.1.0 escrita, **ainda não compilada nem testada** (os itens s
 - Fase 1: serviço Media3, audio focus, notificação, arquivos locais, aleatório, anterior/próxima
 - Fase 2: lista e busca da biblioteca local, tema dinâmico claro/escuro
 - Fase 3: busca e streaming no Audius, com nome do artista
-- Para gerar o APK: mover `ci/apk.yml` para `.github/workflows/apk.yml`
+- APK de teste: aba Actions, artefato `sonavo-debug-apk`
 
 ## Inventário do repositório
 - Raiz: `README.md`, `CLAUDE.md`, `CHECKLIST.md`, `settings.gradle.kts`, `.gitignore`
 - `docs/`: `DESCRICAO.md`, `ARQUITETURA.md`, `ATUALIZACAO.md`
 - `.claude/skills/`: `android-mobile-dev`, `code-review-fix`
 - `app/`: tela única (`MainActivity.kt`)
-- `ci/apk.yml`: build do APK
+- `.github/workflows/apk.yml`: build do APK
 - `core/`: `player` e `network` com código; `common`, `data`, `database`, `designsystem`, `model`, `updater` vazios
 - `feature/` (vazios): `coverflow`, `downloads`, `home`, `library`, `nowplaying`, `playlists`, `search`, `settings`
 
