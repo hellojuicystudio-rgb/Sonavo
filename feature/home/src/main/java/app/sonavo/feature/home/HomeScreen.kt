@@ -678,11 +678,10 @@ fun HomeScreen(
             }
         }
 
-        // Catálogo de artistas: a busca abre somente resultados encontrados no Audius.
+        // Descoberta por artista: cada atalho pesquisa o catálogo gratuito do Audius.
         item {
-            val featuredArtistQueries = listOf(
-                "Post Malone",
-                "The Weeknd",
+            val internationalArtists = listOf("Post Malone", "The Weeknd")
+            val brazilianArtists = listOf(
                 "Anitta",
                 "Emicida",
                 "Djonga",
@@ -692,26 +691,50 @@ fun HomeScreen(
             )
             Column(modifier = Modifier.fillMaxWidth()) {
                 SectionLabel(
-                    text = "Explorar artistas · Audius",
+                    text = "Explorar artistas",
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+                Text(
+                    text = "Buscas no catálogo gratuito do Audius. A disponibilidade varia por artista.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
+                )
+                SectionLabel(
+                    text = "Internacionais",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                 )
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    itemsIndexed(featuredArtistQueries) { _, artist ->
+                    itemsIndexed(internationalArtists) { _, artist ->
                         OutlinedButton(
                             onClick = { onExploreArtist(artist) },
                             shape = RoundedCornerShape(18.dp),
                             contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
                             modifier = Modifier.height(44.dp),
                         ) {
-                            Text(
-                                text = artist,
-                                maxLines = 1,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Text(artist, maxLines = 1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                SectionLabel(
+                    text = "Nacionais",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(brazilianArtists) { _, artist ->
+                        OutlinedButton(
+                            onClick = { onExploreArtist(artist) },
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
+                            modifier = Modifier.height(44.dp),
+                        ) {
+                            Text(artist, maxLines = 1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
