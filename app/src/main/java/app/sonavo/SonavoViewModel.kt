@@ -16,6 +16,7 @@ import app.sonavo.model.Playlist
 import app.sonavo.model.ThemePreference
 import app.sonavo.model.Track
 import app.sonavo.player.SonavoPlayerController
+import app.sonavo.network.MusicBrainz
 import app.sonavo.updater.UpdateCheckStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,6 +89,8 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _remoteSearchResults = MutableStateFlow<List<Track>>(emptyList())
     val remoteSearchResults: StateFlow<List<Track>> = _remoteSearchResults.asStateFlow()
+    private val _catalogSearchResults = MutableStateFlow<List<MusicBrainz.RecordingResult>>(emptyList())
+    val catalogSearchResults: StateFlow<List<MusicBrainz.RecordingResult>> = _catalogSearchResults.asStateFlow()
 
     private val _isSearchingRemote = MutableStateFlow(false)
     val isSearchingRemote: StateFlow<Boolean> = _isSearchingRemote.asStateFlow()
@@ -133,6 +136,7 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
         _searchQuery.value = query
         if (query.isBlank()) {
             _remoteSearchResults.value = emptyList()
+            _catalogSearchResults.value = emptyList()
             _searchError.value = null
         }
     }
@@ -141,16 +145,18 @@ class SonavoViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _isSearchingRemote.value = true
             _searchError.value = null
-            repository.searchAudius(query)
-                .onSuccess { list ->
-                    _remoteSearchResults.value = list
-                    if (list.isEmpty()) {
-                        _searchError.value = "Nenhuma faixa correspondente encontrada no Audius ou Jamendo para \"$query\". Os resultados são filtrados pelo título e pelo artista."
-                    }
-                }
-                .onFailure { err ->
-                    _searchError.value = "Erro ao buscar no Audius: ${err.message ?: "sem conexão"}"
-                }
+            _catalogSearchResults.value = emptyList()
+            val freeSearch = repository.searchAudius(query)
+            val catalogSearch = runCatching {
+                withContext(Dispatchers.IO) { MusicBrainz.searchRecordings(query) }
+            }
+            freeSearch.onSuccess { list -> _remoteSearchResults.value = list }
+                .onFailure { err -> _searchError.value = "Erro nos catálogos gratuitos: ${err.message ?: "sem conexão"}" }
+            catalogSearch.onSuccess { _catalogSearchResults.value = it }
+                .onFailure { /* A busca de metadados é complementar; mantém os resultados de áudio. */ }
+            if (_remoteSearchResults.value.isEmpty() && _catalogSearchResults.value.isEmpty() && _searchError.value == null) {
+                _searchError.value = "Nenhuma correspondência encontrada nos catálogos consultados para \"$query\"."
+            }
             _isSearchingRemote.value = false
         }
     }
