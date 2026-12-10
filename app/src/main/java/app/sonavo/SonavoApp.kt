@@ -624,6 +624,9 @@ private fun LiquidTransformPlayer(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier) {
+        val navigationBarInset = with(LocalDensity.current) {
+            WindowInsets.navigationBars.getBottom(this).toDp()
+        }
         val playerHeight by animateDpAsState(
             targetValue = if (expanded) maxHeight else 68.dp,
             animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
@@ -635,7 +638,7 @@ private fun LiquidTransformPlayer(
             label = "liquidPlayerInset",
         )
         val bottomInset by animateDpAsState(
-            targetValue = if (expanded) 0.dp else collapsedBottomMargin,
+            targetValue = if (expanded) 0.dp else collapsedBottomMargin + navigationBarInset,
             animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
             label = "liquidPlayerBottom",
         )
