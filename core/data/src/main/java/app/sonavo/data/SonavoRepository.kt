@@ -18,6 +18,8 @@ import app.sonavo.model.Playlist
 import app.sonavo.model.ThemePreference
 import app.sonavo.model.Track
 import app.sonavo.network.Audius
+import app.sonavo.network.Jamendo
+import app.sonavo.network.JamendoTrack
 import app.sonavo.network.MusicBrainz
 import app.sonavo.network.MusicBrainzLink
 import app.sonavo.network.RemoteTrack
@@ -45,6 +47,9 @@ class SonavoRepository(private val context: Context) {
 
     private val _audiusTrending = MutableStateFlow<List<Track>>(emptyList())
     val audiusTrending: StateFlow<List<Track>> = _audiusTrending.asStateFlow()
+
+    private val _jamendoTracks = MutableStateFlow<List<Track>>(emptyList())
+    val jamendoTracks: StateFlow<List<Track>> = _jamendoTracks.asStateFlow()
 
     private val _audiusLoading = MutableStateFlow(false)
     val audiusLoading: StateFlow<Boolean> = _audiusLoading.asStateFlow()
@@ -104,6 +109,29 @@ class SonavoRepository(private val context: Context) {
             _audiusError.value = err.message ?: "Sem conexão com o Audius"
         }
         _audiusLoading.value = false
+    }
+
+    suspend fun refreshJamendoTracks() {
+        if (app.sonavo.network.BuildConfig.JAMENDO_CLIENT_ID.isBlank()) return
+        runCatching {
+            withContext(Dispatchers.IO) { Jamendo.featured(limit = 24) }
+        }.onSuccess { raw ->
+            val mapped = raw.map { it.toDomain() }
+            _jamendoTracks.value = mapped
+            indexTracks(mapped)
+        }
+    }
+
+    suspend fun searchJamendo(query: String): Result<List<Track>> {
+        if (query.isBlank() || app.sonavo.network.BuildConfig.JAMENDO_CLIENT_ID.isBlank()) {
+            return Result.success(emptyList())
+        }
+        return runCatching {
+            val raw = withContext(Dispatchers.IO) { Jamendo.search(query, limit = 30) }
+            val mapped = raw.map { it.toDomain() }
+            indexTracks(mapped)
+            mapped
+        }
     }
 
     suspend fun searchAudius(query: String): Result<List<Track>> {
@@ -580,6 +608,29 @@ class SonavoRepository(private val context: Context) {
             }
             mutable
         }
+    }
+
+    private fun JamendoTrack.toDomain(): Track {
+        val albumKey = albumId.ifBlank { "jamendo_album_$id" }
+        return Track(
+            id = "jamendo_$id",
+            title = title,
+            artist = artist,
+            albumId = albumKey,
+            albumTitle = albumTitle.ifBlank { artist },
+            durationMs = durationSeconds * 1000L,
+            streamUri = streamUrl,
+            artworkUri = artworkUrl,
+            genre = genre,
+            source = AudioSource.JAMENDO,
+            license = LicenseInfo(
+                name = licenseUrl.substringAfterLast('/').ifBlank { "Licença não informada" },
+                originUrl = licenseUrl,
+                downloadAllowed = downloadAllowed,
+                creditText = "$artist via Jamendo",
+            ),
+            accentIndex = abs((title + artist).hashCode()) % 3,
+        )
     }
 
     private fun RemoteTrack.toDomain(): Track {
