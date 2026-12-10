@@ -1,6 +1,6 @@
 ---
 name: android-mobile-dev
-description: Use ao escrever ou alterar código do app Android Sonavo (Kotlin, Jetpack Compose, Material 3, Media3, Room): telas, ViewModels, player em segundo plano, módulos Gradle, desempenho e bateria.
+description: "Use ao escrever ou alterar código do app Android Sonavo (Kotlin, Jetpack Compose, Material 3, Media3, Room): telas, ViewModels, player em segundo plano, módulos Gradle, desempenho e bateria."
 ---
 
 # Desenvolvimento Android (Sonavo)

@@ -1,6 +1,6 @@
 ---
 name: code-review-fix
-description: Use para analisar, depurar e corrigir código existente do Sonavo: bugs, crashes, logs do Logcat, vazamentos, problemas de desempenho ou revisão antes de publicar uma versão.
+description: "Use para analisar, depurar e corrigir código existente do Sonavo: bugs, crashes, logs do Logcat, vazamentos, problemas de desempenho ou revisão antes de publicar uma versão."
 ---
 
 # Análise e correção de código
