@@ -662,7 +662,11 @@ private fun LiquidTransformPlayer(
             animationSpec = tween(durationMillis = 420),
             label = "liquidPlayerColor",
         )
-        val shape = RoundedCornerShape(cornerRadius)
+        // A mola espacial pode ultrapassar o alvo durante o recolhimento.
+        // CornerBasedShape não aceita raios negativos em pixels.
+        val safeCornerRadius = cornerRadius.coerceAtLeast(0.dp)
+        val safeElevation = elevation.coerceAtLeast(0.dp)
+        val shape = RoundedCornerShape(safeCornerRadius)
 
         Box(
             modifier = Modifier
@@ -671,7 +675,7 @@ private fun LiquidTransformPlayer(
                 .padding(horizontal = horizontalInset.coerceAtLeast(0.dp))
                 .height(playerHeight)
                 .offset(y = -bottomInset)
-                .shadow(elevation, shape, clip = false)
+                .shadow(safeElevation, shape, clip = false)
                 .clip(shape)
                 .background(containerColor),
             contentAlignment = Alignment.BottomCenter,
