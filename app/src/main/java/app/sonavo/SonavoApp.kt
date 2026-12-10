@@ -145,6 +145,7 @@ fun SonavoApp(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val localTracks by viewModel.localTracks.collectAsStateWithLifecycle()
     val audiusTrending by viewModel.audiusTrending.collectAsStateWithLifecycle()
+    val jamendoTracks by viewModel.jamendoTracks.collectAsStateWithLifecycle()
     val audiusLoading by viewModel.audiusLoading.collectAsStateWithLifecycle()
     val audiusError by viewModel.audiusError.collectAsStateWithLifecycle()
     val libraryTracks by viewModel.libraryTracks.collectAsStateWithLifecycle()
@@ -369,7 +370,7 @@ fun SonavoApp(
                                     userName = settings.userName,
                                     userAvatarUri = settings.userAvatarUri,
                                     localTracks = localTracks,
-                                    trendingTracks = audiusTrending,
+                                    trendingTracks = (audiusTrending + jamendoTracks).distinctBy { it.id },
                                     featuredAlbums = albums,
                                     isAudiusLoading = audiusLoading,
                                     audiusError = audiusError,
