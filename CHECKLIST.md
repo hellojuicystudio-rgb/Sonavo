@@ -3,7 +3,7 @@
 Legenda: `[x]` pronto · `[ ]` pendente. Atualizado em 10/12/2026.
 
 ## Situação atual
-Versão de teste 0.1.0 escrita, **ainda não compilada nem testada** (os itens seguem desmarcados até lá).
+Versão de teste 0.1.0 **compilada com sucesso, ainda não testada no aparelho** (as funcionalidades seguem desmarcadas até o teste).
 - Fase 1: serviço Media3, audio focus, notificação, arquivos locais, aleatório, anterior/próxima
 - Fase 2: lista e busca da biblioteca local, tema dinâmico claro/escuro
 - Fase 3: busca e streaming no Audius, com nome do artista
@@ -26,7 +26,7 @@ Versão de teste 0.1.0 escrita, **ainda não compilada nem testada** (os itens s
 - [x] Pastas dos módulos `app`, `core:*` e `feature:*` criadas (vazias)
 - [x] Skills do Claude: `android-mobile-dev` e `code-review-fix`
 - [x] `CLAUDE.md` com as regras do projeto
-- [ ] Projeto Android criado (Gradle, catálogo de versões, `build.gradle.kts` dos módulos)
+- [x] Projeto Android criado (Gradle, catálogo de versões, `build.gradle.kts` dos módulos)
 - [ ] Identidade visual e ícone
 - [ ] Verificação do nome no INPI (classes 9, 41, 42), domínio e redes sociais
 
