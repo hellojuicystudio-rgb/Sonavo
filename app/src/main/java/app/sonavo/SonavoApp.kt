@@ -464,7 +464,8 @@ fun SonavoApp(
                                     onDynamicColorChange = viewModel::setUseDynamicColor,
                                     onCoverFlowSimpleModeChange = viewModel::setCoverFlowSimpleMode,
                                     onWifiOnlyUpdatesChange = viewModel::setWifiOnlyUpdates,
-                                    onCheckUpdates = { viewModel.checkUpdates("0.1.0") },
+                                    onCheckUpdates = { viewModel.checkUpdates(BuildConfig.VERSION_NAME) },
+                                    onDownloadUpdate = viewModel::downloadUpdate,
                                     onOpenDownloads = { navController.navigate(DownloadsRoute) },
                                 )
                             }
