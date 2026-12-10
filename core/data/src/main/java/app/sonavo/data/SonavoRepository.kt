@@ -598,7 +598,7 @@ class SonavoRepository(private val context: Context) {
             genre = genre,
             source = AudioSource.AUDIUS,
             license = LicenseInfo(
-                name = "Streaming via Audius · Direitos do artista",
+                name = license.ifBlank { "Não informada pelo Audius" },
                 originUrl = permalink,
                 downloadAllowed = false,
                 creditText = "$artist via Audius",
