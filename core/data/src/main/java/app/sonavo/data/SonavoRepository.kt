@@ -97,6 +97,10 @@ class SonavoRepository(private val context: Context) {
             _audiusTrending.value = mapped
             indexTracks(mapped)
         }.onFailure { err ->
+            if (err is kotlin.coroutines.cancellation.CancellationException) {
+                _audiusLoading.value = false
+                throw err
+            }
             _audiusError.value = err.message ?: "Sem conexão com o Audius"
         }
         _audiusLoading.value = false

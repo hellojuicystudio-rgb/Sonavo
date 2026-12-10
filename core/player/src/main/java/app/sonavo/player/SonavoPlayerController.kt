@@ -33,6 +33,9 @@ class SonavoPlayerController(private val context: Context) {
 
     private var activeQueue: List<Track> = emptyList()
 
+    // Fila pedida antes de o MediaController conectar; aplicada assim que a conexão termina.
+    private var pendingQueue: Pair<List<Track>, Int>? = null
+
     private val _snapshot = MutableStateFlow(PlaybackSnapshot())
     val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
 
@@ -52,6 +55,12 @@ class SonavoPlayerController(private val context: Context) {
                 runCatching { future.get() }.onSuccess { mc ->
                     controller = mc
                     mc.addListener(playerListener)
+                    pendingQueue?.let { (tracks, index) ->
+                        pendingQueue = null
+                        mc.setMediaItems(tracks.map { it.toMediaItem() }, index, 0L)
+                        mc.prepare()
+                        mc.play()
+                    }
                     syncFromPlayer(mc)
                 }
             }
@@ -59,6 +68,7 @@ class SonavoPlayerController(private val context: Context) {
     }
 
     fun disconnect() {
+        pendingQueue = null
         tickerJob?.cancel()
         tickerJob = null
         controller?.removeListener(playerListener)
@@ -79,7 +89,8 @@ class SonavoPlayerController(private val context: Context) {
             mc.play()
             syncFromPlayer(mc)
         } else {
-            // Atualiza estado imediato enquanto MediaController conecta
+            // Atualiza estado imediato enquanto MediaController conecta e guarda a fila para tocar depois
+            pendingQueue = tracks to safeIndex
             _snapshot.update {
                 it.copy(
                     currentTrack = tracks[safeIndex],

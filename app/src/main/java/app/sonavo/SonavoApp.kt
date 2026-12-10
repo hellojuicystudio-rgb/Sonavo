@@ -16,6 +16,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -133,6 +138,7 @@ fun SonavoApp(
     viewModel: SonavoViewModel,
     widthSizeClass: WindowWidthSizeClass,
     onRequestAudioPermission: () -> Unit,
+    dockBlurEnabled: Boolean = true,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val localTracks by viewModel.localTracks.collectAsStateWithLifecycle()
@@ -512,6 +518,7 @@ fun SonavoApp(
                             currentTrack = playbackSnapshot.currentTrack,
                             hazeState = hazeState,
                             enabled = dockVisible,
+                            blurEnabled = dockBlurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                             onSelect = { dest -> navigateTopLevel(dest.route) },
                         )
                     }
@@ -704,19 +711,36 @@ private fun LiquidBottomDock(
     enabled: Boolean,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
+    blurEnabled: Boolean = true,
 ) {
-    Surface(
-        shape = RoundedCornerShape(30.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.30f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            Color.White.copy(alpha = 0.14f),
-        ),
-        shadowElevation = 14.dp,
+    val dockShape = RoundedCornerShape(30.dp)
+    val haptics = LocalHapticFeedback.current
+
+    // Ordem importa: sombra (fora) -> recorte -> blur do fundo -> vidro tingido -> borda.
+    // O recorte vem antes do hazeEffect, igual ao mini player, para o blur não vazar da forma.
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(66.dp),
+            .height(66.dp)
+            .shadow(elevation = 10.dp, shape = dockShape, clip = false)
+            .clip(dockShape)
+            .then(
+                if (blurEnabled) {
+                    Modifier.hazeEffect(state = hazeState) {
+                        blurRadius = 24.dp
+                        tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f)))
+                        noiseFactor = 0f
+                    }
+                } else {
+                    Modifier
+                },
+            )
+            .background(
+                MaterialTheme.colorScheme.surfaceContainerLow.copy(
+                    alpha = if (blurEnabled) 0.38f else 0.92f,
+                ),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.16f), dockShape),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -733,11 +757,24 @@ private fun LiquidBottomDock(
             ) {
                 destinations.forEachIndexed { index, dest ->
                     val active = index == selectedIndex
-                    // Expressive: o item ativo se expande e mostra o rótulo; os demais ficam só com ícone.
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+
+                    // Expressive: o item ativo se expande, ganha rótulo e a forma muda (mais arredondada).
                     val itemWeight by animateFloatAsState(
                         targetValue = if (active) 2.1f else 1f,
                         animationSpec = SonavoMotion.spatial(),
                         label = "dockItemWeight",
+                    )
+                    val cornerRadius by animateDpAsState(
+                        targetValue = if (active) 27.dp else 20.dp,
+                        animationSpec = SonavoMotion.spatial(),
+                        label = "dockItemCorner",
+                    )
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (pressed) 0.92f else 1f,
+                        animationSpec = SonavoMotion.spatialFast(),
+                        label = "dockItemPress",
                     )
                     val pillColor by animateColorAsState(
                         targetValue = if (active) {
@@ -762,13 +799,23 @@ private fun LiquidBottomDock(
                         modifier = Modifier
                             .weight(itemWeight)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(24.dp))
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
+                            .clip(RoundedCornerShape(cornerRadius))
                             .background(pillColor)
                             .clickable(
                                 enabled = enabled,
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = interaction,
                                 indication = null,
-                            ) { onSelect(dest) }
+                                role = Role.Tab,
+                            ) {
+                                if (!active) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onSelect(dest)
+                            }
                             .testTag(dest.testTag),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
