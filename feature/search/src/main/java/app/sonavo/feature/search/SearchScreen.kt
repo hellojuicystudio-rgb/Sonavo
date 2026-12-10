@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -57,6 +58,7 @@ import app.sonavo.designsystem.components.ExpressiveFilterChip
 import app.sonavo.designsystem.components.SectionLabel
 import app.sonavo.designsystem.components.TrackRow
 import app.sonavo.model.Track
+import app.sonavo.network.MusicBrainz
 
 private data class BrowseCategory(
     val title: String,
@@ -70,6 +72,7 @@ fun SearchScreen(
     query: String,
     localTracks: List<Track>,
     remoteResults: List<Track>,
+    catalogResults: List<MusicBrainz.RecordingResult>,
     isSearchingRemote: Boolean,
     searchError: String?,
     currentTrack: Track?,
@@ -82,6 +85,7 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
+    val uriHandler = LocalUriHandler.current
     var sourceFilter by remember { mutableIntStateOf(0) } // 0=Tudo, 1=Local, 2=Audius
 
     val categories = remember {
@@ -312,6 +316,45 @@ fun SearchScreen(
                     onClick = { onPlayTrack(remoteResults, index) },
                     onToggleLike = { onToggleLike(track) },
                 )
+            }
+        }
+
+        if (catalogResults.isNotEmpty()) {
+            item {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    SectionLabel(text = "Catálogo musical · metadados")
+                    Text(
+                        text = "Estas gravações foram localizadas em um catálogo aberto. Não incluem áudio para reprodução no Sonavo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            itemsIndexed(catalogResults, key = { _, item -> "mb_recording_${item.id}" }) { _, item ->
+                Surface(
+                    onClick = { uriHandler.openUri("https://musicbrainz.org/recording/${item.id}") },
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(item.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(item.artist, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                            if (item.release.isNotBlank()) {
+                                Text(item.release, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                        }
+                        Text("Abrir", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
         }
 
