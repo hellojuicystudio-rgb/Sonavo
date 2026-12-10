@@ -107,9 +107,9 @@ fun LiquidGlassSurface(
 ) {
     val isDark = LocalIsDarkTheme.current
     val glassBg = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.84f)
+        MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.68f)
     } else {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.64f)
     }
     val glassBorder = if (isDark) {
         Color.White.copy(alpha = 0.14f)
