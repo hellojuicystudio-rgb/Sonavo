@@ -139,7 +139,9 @@ class SonavoRepository(private val context: Context) {
         return runCatching {
             val raw = withContext(Dispatchers.IO) { Audius.search(query) }
             cacheCreatorSnapshots(raw)
-            val mapped = raw.map { it.toDomain() }
+            val audiusMapped = raw.map { it.toDomain() }
+            val jamendoMapped = searchJamendo(query).getOrDefault(emptyList())
+            val mapped = (audiusMapped + jamendoMapped).distinctBy { it.id }
             indexTracks(mapped)
             mapped
         }
