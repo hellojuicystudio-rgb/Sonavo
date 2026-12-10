@@ -228,12 +228,12 @@ fun HomeScreen(
     )
     val orbShiftY by animateFloatAsState(
         targetValue = if (activePageIndex % 2 == 0) -22f else 22f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 120f),
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = 58f),
         label = "orbShiftY",
     )
     val orbScale by animateFloatAsState(
         targetValue = if (activePageIndex % 2 == 0) 1.0f else 1.12f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 120f),
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = 58f),
         label = "orbScale",
     )
 
